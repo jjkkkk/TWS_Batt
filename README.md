@@ -26,8 +26,6 @@
 
 ## 빌드
 
-Android SDK Platform 35, Build Tools 35.0.0, JDK 17 이상, zip이 필요합니다. ANDROID_JAR와 BUILD_TOOLS에 SDK 경로를 지정하고 SIGNING_KEY와 SIGNING_PASSWORD에 본인 키스토어의 경로 및 비밀번호를 설정한 뒤 ./build.sh를 실행합니다. 선택적으로 ECJ_JAR에 Eclipse Java 컴파일러 경로를 지정할 수 있습니다. 결과 파일은 dist/bud-log-0.3.0.apk입니다.
+Android SDK Platform 35, Build Tools 35.0.0, JDK 17 이상, zip이 필요합니다. ANDROID_JAR와 BUILD_TOOLS에 SDK 경로를 지정하고 SIGNING_KEY와 SIGNING_PASSWORD에 본인 키스토어의 경로 및 비밀번호를 설정한 뒤 ./build.sh를 실행합니다. 선택적으로 ECJ_JAR에 Eclipse Java 컴파일러 경로를 지정할 수 있습니다. 결과 파일은 dist/bud-log-0.3.1.apk입니다.
 
-## CAPod 연동 (0.3.0)
-
-CAPod에서 에어팟 3세대 한 대만 모니터링하고 상태 알림을 켭니다. 버즈 로그에서 에어팟을 지정하고 자동 기록을 켠 뒤 **CAPod 알림 연동 설정**에서 알림 접근을 허용하세요. CAPod의 기기 상태 알림에 표시된 왼쪽·케이스·오른쪽 값을 위젯에 배치합니다. 시간은 알림 게시 시각입니다. 다른 기기의 CAPod 프로필을 함께 사용하면 값이 섞일 수 있습니다. 지원 알림 형식은 [CAPod 소스](https://github.com/d4rken-org/capod/blob/274b37a778e8a703685545eb5003527ae760eb07/app/src/main/java/eu/darken/capod/monitor/ui/MonitorNotifications.kt)를 참고했습니다.
+0.3.1은 직접 블루투스 수신만 사용하며 타 앱 알림 접근 기능을 제거했습니다.

@@ -67,10 +67,6 @@ public class Home extends Activity implements SharedPreferences.OnSharedPreferen
             if (!m.isRequestPinAppWidgetSupported() || !m.requestPinAppWidget(new ComponentName(this,Widget.class),null,null))
                 Toast.makeText(this,"홈 화면을 길게 누른 뒤 위젯에서 버즈 로그를 선택하세요.",Toast.LENGTH_LONG).show();
         });
-        button("CAPod 알림 연동 설정",v -> new AlertDialog.Builder(this).setTitle("CAPod 알림 연동")
-            .setMessage("CAPod에서 에어팟 3세대만 모니터링하세요. 자동 기록 중 CAPod의 상태 알림에 표시된 세 값을 에어팟 칸에 저장합니다. Android 알림 접근 권한이 필요합니다.")
-            .setPositiveButton("알림 접근 설정",(dialog,which) -> startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)))
-            .setNegativeButton("닫기",null).show());
         status=label("",14);
         button("진단 로그 저장",v -> {
             Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
