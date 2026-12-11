@@ -12,7 +12,16 @@ public class Monitor extends Service {
     static final String REFRESH = "dev.budlog.REFRESH";
     private final Handler main = new Handler(Looper.getMainLooper());
     private BluetoothAdapter adapter;
-    private BluetoothProfile audio, leAudio;
+    private final Map<Integer,BluetoothProfile> profiles = new HashMap<>();
+    private String budsLink = "";
+    private String budsAddress = "";
+    private String scanAddress = "";
+    private int budsRetries;
+    private long lastAirStart = -60000;
+    private boolean airConnected;
+    private String profileSummary="";
+    private String lastBudsFrame="";
+    private final Runnable retryBuds = () -> checkProfiles();
     private Runnable finishAir;
     private volatile BluetoothSocket socket;
     private int budsRun, airRun;
@@ -21,49 +30,91 @@ public class Monitor extends Service {
     private boolean closed;
 
     private void note(int id, String message) {
-        Store.prefs(this).edit().putString("note"+id,message).apply();
+        if (!message.equals(Store.prefs(this).getString("note"+id,""))) {
+            Diagnostics.add(this,Store.NAMES[id]+" "+message);
+            Store.prefs(this).edit().putString("note"+id,message).apply();
+        }
     }
     private final BroadcastReceiver links = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent intent) {
             BluetoothDevice d = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
             if (d == null) return;
+            String address = d.getAddress();
+            int id = address.equals(Store.address(c,0)) ? 0 : address.equals(Store.address(c,1)) ? 1 : -1;
+            if (id < 0) return;
+            String action = intent.getAction();
+            if ("android.bluetooth.device.action.BATTERY_LEVEL_CHANGED".equals(action)) {
+                int percent=intent.getIntExtra("android.bluetooth.device.extra.BATTERY_LEVEL",-1);
+                if (percent>=0 && percent<=100)
+                    Diagnostics.add(c,Store.NAMES[id]+" Android 전체 잔량="+percent+"% (좌우 구분 없음)");
+                return;
+            }
+            boolean aclUp = BluetoothDevice.ACTION_ACL_CONNECTED.equals(action);
+            boolean aclDown = BluetoothDevice.ACTION_ACL_DISCONNECTED.equals(action);
             int state = intent.getIntExtra(BluetoothProfile.EXTRA_STATE,-1);
-            for (int i=0; i<2; i++) {
-                if (!Store.address(c,i).equals(d.getAddress())) continue;
-                if (state == BluetoothProfile.STATE_CONNECTED) schedule();
-                if (state == BluetoothProfile.STATE_DISCONNECTED) {
-                    if (i == 0) stopBuds();
-                    else if (finishAir != null) finishAir.run();
-                    note(i,"연결 해제 · 마지막 수신값 보관");
+            Diagnostics.add(c,Store.NAMES[id]+" "+action+" state="+state);
+            if (aclUp || state == BluetoothProfile.STATE_CONNECTED) {
+                if (id==0) {
+                    if (aclUp) budsLink=address;
+                    budsRetries=0;
+                    readBuds(d);
+                } else {
+                    if (state==BluetoothProfile.STATE_CONNECTED) airConnected=true;
+                    beginAir(address,false);
                 }
             }
+            if (aclDown && id==0) budsLink="";
+            // One profile can disconnect while another is still connected.
+            schedule();
         }
     };
     private final BluetoothProfile.ServiceListener listener = new BluetoothProfile.ServiceListener() {
         public void onServiceConnected(int profile,BluetoothProfile proxy) {
             if (closed) { adapter.closeProfileProxy(profile,proxy); return; }
-            if (profile == BluetoothProfile.A2DP) audio = proxy; else leAudio = proxy;
+            profiles.put(profile,proxy);
             schedule();
         }
-        public void onServiceDisconnected(int profile) { if (profile == BluetoothProfile.A2DP) audio = null; else leAudio = null; }
+        public void onServiceDisconnected(int profile) { profiles.remove(profile); schedule(); }
     };
-    private final Runnable refresh = () -> {
-        if (audio == null && leAudio == null) return;
+    private final Runnable refresh = () -> checkProfiles();
+
+    private void checkProfiles() {
+        if (closed || adapter==null || profiles.isEmpty()) return;
+        String buds=Store.address(this,0), air=Store.address(this,1);
+        boolean budsOnline=false, airOnline=false;
         try {
-            List<BluetoothDevice> devices = new ArrayList<>();
-            if (audio != null) devices.addAll(audio.getConnectedDevices());
-            if (leAudio != null) devices.addAll(leAudio.getConnectedDevices());
-            for (int id=0; id<2; id++) {
-                String address = Store.address(this,id);
-                if (address.isEmpty()) continue;
-                BluetoothDevice selected = null;
-                for (BluetoothDevice d : devices) if (address.equals(d.getAddress())) selected = d;
-                if (selected == null) { note(id,"이어폰 연결 대기"); continue; }
-                if (id == 0) readBuds(selected); else readAir(selected);
+            for (BluetoothProfile profile : profiles.values()) {
+                for (BluetoothDevice d : profile.getConnectedDevices()) {
+                    if (buds.equals(d.getAddress())) budsOnline=true;
+                    if (air.equals(d.getAddress())) airOnline=true;
+                }
             }
-        } catch (SecurityException e) { stopSelf(); }
-    };
-    private void schedule() { main.removeCallbacks(refresh); main.postDelayed(refresh,700); }
+            String summary="프로필 조회 "+profiles.keySet()+" · 버즈="+budsOnline+" 에어팟="+airOnline;
+            if (!summary.equals(profileSummary)) { Diagnostics.add(this,summary); profileSummary=summary; }
+            if (!buds.isEmpty() && (budsOnline || buds.equals(budsLink))) {
+                if (budsRetries <= 2 && !main.hasCallbacks(retryBuds)) readBuds(adapter.getRemoteDevice(buds));
+            } else if (!budsAddress.isEmpty()) {
+                // Keep a live status channel until the actual socket closes.
+                if (socket==null) note(0,"연결 해제 · 마지막 수신값 보관");
+            }
+            if (airOnline && !airConnected) beginAir(air,false);
+            airConnected=airOnline;
+        } catch (SecurityException e) {
+            Diagnostics.add(this,"프로필 조회 권한 없음"); stopSelf();
+        }
+    }
+
+    private void schedule() { main.removeCallbacks(refresh); main.postDelayed(refresh,500); }
+    private void beginAir(String address,boolean manual) {
+        if (address.isEmpty() || adapter==null) return;
+        if (scan!=null && !address.equals(scanAddress)) stopAir();
+        if (scan!=null) return;
+        long now=SystemClock.elapsedRealtime();
+        if (!manual && now-lastAirStart<5000) return;
+        lastAirStart=now;
+        Diagnostics.add(this,manual ? "AirPods 수동 BLE 검색 (오디오 연결 불필요)" : "AirPods 연결 감지 BLE 검색");
+        readAir(adapter.getRemoteDevice(address));
+    }
 
     @Override public void onCreate() {
         super.onCreate();
@@ -74,17 +125,33 @@ public class Monitor extends Service {
             .setContentTitle("버즈 로그").setContentText("이어폰 연결 시 배터리 기록").setContentIntent(open).setOngoing(true).build());
         adapter = getSystemService(BluetoothManager.class).getAdapter();
         IntentFilter filter = new IntentFilter(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED);
+        filter.addAction(BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED);
+        filter.addAction("android.bluetooth.device.action.BATTERY_LEVEL_CHANGED");
+        filter.addAction(BluetoothDevice.ACTION_ACL_CONNECTED);
+        filter.addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED);
         if (Build.VERSION.SDK_INT >= 33) filter.addAction(BluetoothLeAudio.ACTION_LE_AUDIO_CONNECTION_STATE_CHANGED);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(links,filter,Context.RECEIVER_EXPORTED);
         else registerReceiver(links,filter);
         if (adapter != null) {
             try { adapter.getProfileProxy(this,listener,BluetoothProfile.A2DP);
+                  adapter.getProfileProxy(this,listener,BluetoothProfile.HEADSET);
                   if (Build.VERSION.SDK_INT >= 33) adapter.getProfileProxy(this,listener,BluetoothProfile.LE_AUDIO); }
             catch (SecurityException e) { stopSelf(); }
         }
     }
     @Override public int onStartCommand(Intent intent,int flags,int id) {
-        if (intent != null && REFRESH.equals(intent.getAction())) { stopAir(); stopBuds(); }
+        if (intent != null && REFRESH.equals(intent.getAction())) {
+            main.removeCallbacks(retryBuds);
+            budsRetries=0;
+            String buds=Store.address(this,0);
+            if (!budsAddress.equals(buds)) budsLink="";
+            stopBuds();
+            if (!buds.isEmpty() && adapter!=null) readBuds(adapter.getRemoteDevice(buds));
+            String air=Store.address(this,1);
+            if (!air.equals(scanAddress)) stopAir();
+            beginAir(air,true);
+            Diagnostics.add(this,"측정 요청 · 오디오 프로필 "+profiles.size()+"개 준비됨");
+        }
         schedule();
         return START_STICKY;
     }
@@ -99,6 +166,7 @@ public class Monitor extends Service {
     private void readBuds(BluetoothDevice device) {
         if (socket != null) return;
         final String address = device.getAddress();
+        budsAddress=address;
         final int run = ++budsRun;
         final BluetoothSocket channel;
         try {
@@ -108,31 +176,44 @@ public class Monitor extends Service {
         note(0,"버즈 상태 패킷 대기");
         final boolean[] received = {false}; // Only accessed on main thread.
         main.postDelayed(() -> {
-            if (run != budsRun) return;
+            if (run != budsRun || received[0]) return;
             stopBuds();
-            if (!received[0]) note(0,"수신 없음 · 케이스를 열고 다시 측정하세요");
+            note(0,"상태 패킷 대기 시간 초과");
+            retryAfterClose(address,"첫 패킷 시간 초과");
         },20000);
         new Thread(() -> {
             try (BluetoothSocket s = channel) {
                 s.connect();
                 DataInputStream input = new DataInputStream(s.getInputStream());
                 while (true) {
-                    int[] levels = Reading.buds(input);
-                    if (levels == null) continue;
+                    Reading.BudsStatus packet = Reading.buds(input);
+                    if (packet == null) continue;
                     main.post(() -> {
                         if (run != budsRun) return;
+                        if (!received[0]) Diagnostics.add(this,"버즈 첫 상태 패킷 수신 · 연결 유지");
                         received[0] = true;
-                        Store.record(this,0,address,levels,null);
+                        budsRetries=0;
+                        String summary=packet.summary();
+                        if (!summary.equals(lastBudsFrame)) { Diagnostics.add(this,"버즈 "+summary); lastBudsFrame=summary; }
+                        Store.record(this,0,address,packet.levels,null);
                     });
                 }
             } catch (IOException | SecurityException e) {
                 main.post(() -> {
                     if (run != budsRun) return;
                     stopBuds();
-                    if (!received[0]) note(0,"상태 채널 수신 실패 · 다시 측정하세요");
+                    note(0,received[0] ? "상태 채널 종료 · 마지막 수신값 보관" : "상태 채널 수신 실패");
+                    retryAfterClose(address,e.getClass().getSimpleName());
                 });
             }
         },"buds-status").start();
+    }
+
+    private void retryAfterClose(String address,String reason) {
+        Diagnostics.add(this,"버즈 상태 채널 종료 · "+reason);
+        if (closed || !Store.address(this,0).equals(address)) return;
+        main.removeCallbacks(retryBuds);
+        if (++budsRetries<=2) main.postDelayed(retryBuds,2000L*budsRetries);
     }
 
     private void stopAir() {
@@ -159,7 +240,10 @@ public class Monitor extends Service {
     private void readAir(BluetoothDevice device) {
         if (scan != null) return;
         final String address = device.getAddress();
+        scanAddress=address;
         final int run = ++airRun;
+        final int[] counts = new int[3]; // Apple reports, Gen3 frames, weak Gen3 frames.
+        final int[] strongest = {-127};
         Map<String,Sample> nearby = new HashMap<>();
         final Sample exact = new Sample();
         final boolean[] matched = {false};
@@ -169,21 +253,25 @@ public class Monitor extends Service {
         scan = new ScanCallback() {
             @Override public void onScanResult(int type, ScanResult result) {
                 if (airRun != run || result.getScanRecord()==null) return;
+                counts[0]++;
                 int[] values = Reading.air(result.getScanRecord().getManufacturerSpecificData(0x004c));
                 if (values == null) return;
+                counts[1]++;
+                strongest[0]=Math.max(strongest[0],result.getRssi());
                 String source = result.getDevice().getAddress();
                 boolean known = address.equals(source);
-                if (!known && result.getRssi() < -60) return;
+                if (!known && result.getRssi() < -65) { counts[2]++; return; }
                 Sample latest = known ? exact : nearby.computeIfAbsent(source,k -> new Sample());
                 latest.merge(values);
                 if (known) matched[0]=true;
             }
             @Override public void onScanFailed(int code) {
                 if (airRun != run) return;
+                Diagnostics.add(Monitor.this,"BLE 검색 실패 code="+code);
                 stopAir(); note(1,"BLE 검색 오류 "+code+" · 잠시 후 다시 측정하세요");
             }
         };
-        ScanFilter f = new ScanFilter.Builder().setManufacturerData(0x4c,new byte[]{7,25,1,0x13,0x20}).build();
+        ScanFilter f = new ScanFilter.Builder().setManufacturerData(0x4c,new byte[0]).build();
         try {
             scanner.startScan(Collections.singletonList(f),new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(),scan);
         } catch (RuntimeException e) { stopAir(); note(1,"BLE 검색을 시작할 수 없어요"); return; }
@@ -192,7 +280,11 @@ public class Monitor extends Service {
             stopAir();
             if (!Store.address(this,1).equals(address)) return;
             Sample chosen = matched[0] ? exact : (nearby.size()==1 ? nearby.values().iterator().next() : null);
-            if (chosen != null) Store.record(this,1,address,chosen.levels,chosen.seen);
+            Diagnostics.add(this,"BLE 종료 Apple="+counts[0]+" Gen3="+counts[1]+" weak="+counts[2]+
+                " maxRSSI="+(counts[1]==0 ? "—" : strongest[0])+" exact="+matched[0]+" nearby="+nearby.size());
+            if (chosen != null && (chosen.levels[0]>=0 || chosen.levels[1]>=0 || chosen.levels[2]>=0))
+                Store.record(this,1,address,chosen.levels,chosen.seen);
+            else if (chosen!=null) note(1,"에어팟 신호 수신 · 배터리 값 없음");
             else note(1,nearby.isEmpty() ? "신호 없음 · 케이스를 가까이 열고 다시 측정하세요" : "여러 에어팟 감지 · 내 케이스만 가까이 두세요");
         };
         main.postDelayed(finishAir,15000);
@@ -202,8 +294,8 @@ public class Monitor extends Service {
         main.removeCallbacksAndMessages(null);
         stopAir(); stopBuds();
         unregisterReceiver(links);
-        if (audio != null) adapter.closeProfileProxy(BluetoothProfile.A2DP,audio);
-        if (leAudio != null && Build.VERSION.SDK_INT >= 33) adapter.closeProfileProxy(BluetoothProfile.LE_AUDIO,leAudio);
+        for (Map.Entry<Integer,BluetoothProfile> entry : profiles.entrySet())
+            adapter.closeProfileProxy(entry.getKey(),entry.getValue());
         super.onDestroy();
     }
 }

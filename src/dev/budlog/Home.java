@@ -68,7 +68,23 @@ public class Home extends Activity implements SharedPreferences.OnSharedPreferen
                 Toast.makeText(this,"홈 화면을 길게 누른 뒤 위젯에서 버즈 로그를 선택하세요.",Toast.LENGTH_LONG).show();
         });
         status=label("",14);
+        button("진단 로그 저장",v -> {
+            Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("text/plain").putExtra(Intent.EXTRA_TITLE,"bud-log-diagnostics.txt");
+            startActivityForResult(save,2);
+        });
         if (!allowed() && state==null) requestAccess();
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data) {
+        super.onActivityResult(request,result,data);
+        if (request!=2 || result!=RESULT_OK || data==null || data.getData()==null) return;
+        try (java.io.OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")) {
+            if (out==null) throw new java.io.IOException();
+            out.write(Diagnostics.report(this).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            Toast.makeText(this,"저장한 진단 로그를 대화에 첨부할 수 있어요.",1).show();
+        } catch (java.io.IOException | SecurityException e) {
+            Toast.makeText(this,"저장하지 못했어요. 다른 폴더를 선택해 주세요.",1).show();
+        }
     }
     private BluetoothAdapter adapter() { return getSystemService(BluetoothManager.class).getAdapter(); }
     private void select(int id) {

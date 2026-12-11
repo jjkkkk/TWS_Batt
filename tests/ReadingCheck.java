@@ -10,12 +10,19 @@ public class ReadingCheck {
         return b;
     }
     static int[] decode(byte[] b) throws IOException {
-        return Reading.buds(new DataInputStream(new ByteArrayInputStream(b)));
+        Reading.BudsStatus status=Reading.buds(new DataInputStream(new ByteArrayInputStream(b)));
+        return status==null ? null : status.levels;
     }
     public static void main(String[] args) throws Exception {
         byte[] air=hex("071901132075aab9310004679a57dfbef69052b0041f8d89daf49e");
         int[] data=Reading.air(air);
         check(data[0]==90 && data[1]==100 && data[2]==100);
+        byte[] multi=new byte[air.length+3];
+        multi[0]=0x10; multi[1]=1; multi[2]=0;
+        System.arraycopy(air,0,multi,3,air.length);
+        check(java.util.Arrays.equals(data,Reading.air(multi)));
+        multi[1]=(byte)0xff;
+        check(Reading.air(multi)==null);
         air[6]=0x25; air[7]=0x0f;
         data=Reading.air(air);
         check(data[0]==-1 && data[1]==20 && data[2]==50);
@@ -27,6 +34,12 @@ public class ReadingCheck {
         byte[] buds=hex("fd411061040d4659010111000000ff220100670167010700049a00020410000000001102000000000000000000000000000000000101000000ff01010000000c00013825dd");
         data=decode(buds);
         check(data[0]==0 && data[1]==89 && data[2]==70);
+        // Right in ear, left offline with zero placeholder. Case not reported.
+        data=decode(hex("fd0a1060010041000001ff21a3dd"));
+        check(data[0]==-1 && data[1]==65 && data[2]==-1);
+        // Later left-only status: missing right must not become zero.
+        data=decode(hex("fd0a10600157ff00001064f2f8dd"));
+        check(data[0]==100 && data[1]==-1 && data[2]==87);
         buds[6]^=1;
         check(decode(buds)==null);
         check(Reading.color(50)==Reading.color(21) && Reading.color(51)!=Reading.color(50));
