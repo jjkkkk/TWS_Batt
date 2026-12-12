@@ -1,4 +1,4 @@
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="24dp">
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
     <ImageView android:id="@+id/fill" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no"/>
-    <TextView android:id="@+id/value" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="24dp" android:gravity="center" android:textSize="12sp" android:textStyle="bold" android:textColor="#FFFFFF"/>
+    <TextView android:id="@+id/value" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:maxLines="1" android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="17sp" android:autoSizeStepGranularity="1sp" android:paddingHorizontal="6dp" android:textStyle="bold" android:textColor="#FFFFFF"/>
 </FrameLayout>

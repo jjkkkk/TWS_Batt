@@ -26,10 +26,15 @@
 
 ## 빌드
 
-Android SDK Platform 35, Build Tools 35.0.0, JDK 17 이상, zip이 필요합니다. ANDROID_JAR와 BUILD_TOOLS에 SDK 경로를 지정하고 SIGNING_KEY와 SIGNING_PASSWORD에 본인 키스토어의 경로 및 비밀번호를 설정한 뒤 ./build.sh를 실행합니다. 선택적으로 ECJ_JAR에 Eclipse Java 컴파일러 경로를 지정할 수 있습니다. 결과 파일은 dist/bud-log-0.4.0.apk입니다.
+Android SDK Platform 35, Build Tools 35.0.0, JDK 17 이상, zip이 필요합니다. ANDROID_JAR와 BUILD_TOOLS에 SDK 경로를 지정하고 SIGNING_KEY와 SIGNING_PASSWORD에 본인 키스토어의 경로 및 비밀번호를 설정한 뒤 ./build.sh를 실행합니다. 선택적으로 ECJ_JAR에 Eclipse Java 컴파일러 경로를 지정할 수 있습니다. 결과 파일은 dist/bud-log-0.5.0.apk입니다.
 
-0.4.0은 직접 블루투스 수신만 사용하며 타 앱 알림 접근 기능을 제거했습니다.
+0.5.0은 직접 블루투스 수신만 사용하며 타 앱 알림 접근 기능을 제거했습니다.
 
 ## 에어팟 직접 수신
 
 Android 17 이상에서 오디오로 연결된 에어팟에 Apple Accessory Protocol 배터리 구독을 요청합니다. UniBattery의 연결 방식과 CAPod의 배터리 필드를 참고했습니다. 비공개 BluetoothSocket 생성자 호출에 LSPosed AndroidHiddenApiBypass 6.1 (Apache 2.0, res/raw/apache_license.txt)을 사용합니다. 빌드에는 curl과 unzip이 필요하며 BT_AAR에 로컬 라이브러리 경로를 지정할 수 있습니다. 직접 연결 상태는 진단 로그의 AAP 항목으로 확인합니다.
+- 케이스 아래 왼쪽 L, 오른쪽 R 순으로 표시합니다.
+- 마지막 수신 후 1시간 이내에는 시간을 숨기고 이후 작은 글씨로 표시합니다. 위젯 주기 갱신에 따라 표시가 늦어질 수 있습니다.
+- 홈 화면에서 위젯을 길게 누르고 테두리를 끌어 크기를 조절하세요.
+- 블루투스 이름이 기본입니다. 앱에서 **표시 이름 설정**으로 별명을 정하거나 **자동**으로 복원할 수 있습니다.
+- 기기 이름은 자유롭게 바꿀 수 있습니다. 배터리 수신은 기존 Galaxy Buds 및 AirPods 프로토콜을 사용합니다.

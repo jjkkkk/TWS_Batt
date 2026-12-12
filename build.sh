@@ -26,5 +26,5 @@ fi
 "$BUILD_TOOLS/zipalign" -f 4 "$out/base.apk" "$out/aligned.apk"
 : "${SIGNING_KEY:?Set SIGNING_KEY to a keystore outside the project}"
 : "${SIGNING_PASSWORD:?Set SIGNING_PASSWORD to its password}"
-"$BUILD_TOOLS/apksigner" sign --ks "$SIGNING_KEY" --ks-pass env:SIGNING_PASSWORD --out dist/bud-log-0.4.0.apk "$out/aligned.apk"
-"$BUILD_TOOLS/apksigner" verify --verbose dist/bud-log-0.4.0.apk
+"$BUILD_TOOLS/apksigner" sign --ks "$SIGNING_KEY" --ks-pass env:SIGNING_PASSWORD --out dist/bud-log-0.5.0.apk "$out/aligned.apk"
+"$BUILD_TOOLS/apksigner" verify --verbose dist/bud-log-0.5.0.apk

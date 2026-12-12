@@ -8,7 +8,7 @@ final class Reading {
     static final long HOUR = 3600000L;
 
     static String age(long elapsed) {
-        return elapsed <= HOUR ? "<1h" : (elapsed / HOUR) + "h";
+        return elapsed <= HOUR ? "" : (elapsed / HOUR) + "h";
     }
 
     static int color(int level) {

@@ -52,11 +52,26 @@ public class Home extends Activity implements SharedPreferences.OnSharedPreferen
         scroll.addView(page); setContentView(scroll);
         label("버즈 로그",26);
         preview=new LinearLayout(this); page.addView(preview);
-        label("페어링된 이어폰을 지정하고 자동 기록을 켜세요. 에어팟은 폰 옆에서 케이스를 열어 주세요.",15);
+        label("연결 기기",15);
         for (int i=0;i<2;i++) {
             final int id=i;
             deviceButtons[i]=button("",v -> select(id));
         }
+        button("표시 이름 설정",v -> {
+            String[] names={Store.displayName(this,0),Store.displayName(this,1)};
+            new AlertDialog.Builder(this).setTitle("이름을 바꿀 기기").setItems(names,(dialog,id) -> {
+                if (Store.address(this,id).isEmpty()) { select(id); return; }
+                EditText input=new EditText(this);
+                input.setSingleLine(true);
+                input.setHint("블루투스 이름 자동 사용");
+                input.setText(Store.prefs(this).getString("title"+id,""));
+                input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(32)});
+                new AlertDialog.Builder(this).setTitle(names[id]).setView(input)
+                    .setPositiveButton("저장",(box,which) -> rename(id,input.getText().toString().trim()))
+                    .setNeutralButton("자동",(box,which) -> rename(id,""))
+                    .setNegativeButton("취소",null).show();
+            }).show();
+        });
         measure=button("자동 기록 켜기",v -> start());
         stop=button("자동 기록 끄기",v -> {
             Store.prefs(this).edit().putBoolean("enabled",false).apply();
@@ -96,13 +111,17 @@ public class Home extends Activity implements SharedPreferences.OnSharedPreferen
         String[] names=new String[devices.size()];
         for (int i=0;i<names.length;i++) {
             BluetoothDevice d=devices.get(i);
-            names[i]=(d.getName()==null ? "이름 없음" : d.getName())+" · "+d.getAddress().substring(12);
+            names[i]=(d.getAlias()==null ? "이름 없음" : d.getAlias())+" · "+d.getAddress().substring(12);
         }
         new AlertDialog.Builder(this).setTitle(Store.NAMES[id]+" 선택").setItems(names,(dialog,index) -> {
             Store.select(this,id,devices.get(index).getAddress());
             if (Store.prefs(this).getBoolean("enabled",false)) start();
             render();
         }).show();
+    }
+    private void rename(int id,String title) {
+        Store.prefs(this).edit().putString("title"+id,title).apply();
+        Widget.update(this);
     }
     private void start() {
         if (!allowed()) { requestAccess(); return; }
@@ -115,17 +134,17 @@ public class Home extends Activity implements SharedPreferences.OnSharedPreferen
     }
     private void render() {
         preview.removeAllViews();
-        preview.addView(Widget.render(this).apply(this,preview),new LinearLayout.LayoutParams(-1,-2));
+        preview.addView(Widget.render(this).apply(this,preview),new LinearLayout.LayoutParams(-1,dp(212)));
         StringBuilder notes=new StringBuilder();
         for (int i=0;i<2;i++) {
             String address=Store.address(this,i);
             String name="지정하기";
             if (!address.isEmpty() && allowed() && adapter()!=null) {
-                String alias=adapter().getRemoteDevice(address).getName();
+                String alias=adapter().getRemoteDevice(address).getAlias();
                 name=alias==null ? address.substring(12) : alias;
             }
             deviceButtons[i].setText(Store.NAMES[i]+"   ·   "+name);
-            notes.append(Store.NAMES[i]).append("   ").append(Store.prefs(this).getString("note"+i,"수신 기록 없음")).append("\n");
+            notes.append(Store.displayName(this,i)).append("   ").append(Store.prefs(this).getString("note"+i,"수신 기록 없음")).append("\n");
         }
         status.setText(notes.toString().trim());
         boolean active=Store.prefs(this).getBoolean("enabled",false);

@@ -52,7 +52,7 @@ public class ReadingCheck {
         check(decode(buds)==null);
         check(Reading.color(50)==Reading.color(21) && Reading.color(51)!=Reading.color(50));
         check(Reading.color(20)==Reading.color(0) && Reading.color(20)!=Reading.color(21));
-        check(Reading.age(3600000).equals("<1h") && Reading.age(3600001).equals("1h") && Reading.age(7200000).equals("2h"));
+        check(Reading.age(600000).isEmpty() && Reading.age(3600000).isEmpty() && Reading.age(3600001).equals("1h") && Reading.age(7200000).equals("2h"));
         System.out.println("Protocol, color and time checks passed.");
     }
 }
