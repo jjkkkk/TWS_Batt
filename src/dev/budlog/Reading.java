@@ -17,6 +17,28 @@ final class Reading {
         return 0xff25834a;
     }
 
+    static int[] direct(byte[] frame,int size) {
+        if (size<7 || size>frame.length || frame[0]!=4 || frame[1]!=0 ||
+            frame[2]!=4 || frame[3]!=0 || frame[4]!=4 || frame[5]!=0) return null;
+        int count=frame[6]&255;
+        if (7+count*5>size) return null;
+        int[] levels={-1,-1,-1};
+        boolean any=false;
+        for (int i=0;i<count;i++) {
+            int offset=7+i*5;
+            int level=frame[offset+2]&255;
+            if (level>100 || frame[offset+3]==4) continue;
+            switch (frame[offset]) {
+                case 8: levels[0]=level; break;
+                case 2: levels[1]=level; break;
+                case 4: levels[2]=level; break;
+                default: continue;
+            }
+            any=true;
+        }
+        return any ? levels : null;
+    }
+
     static int[] air(byte[] data) {
         if (data == null) return null;
         for (int type=0; type+2<=data.length; ) {

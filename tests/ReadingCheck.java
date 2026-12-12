@@ -14,6 +14,14 @@ public class ReadingCheck {
         return status==null ? null : status.levels;
     }
     public static void main(String[] args) throws Exception {
+        byte[] direct=hex("04000400040003020149020004015b02000801270100");
+        check(java.util.Arrays.equals(Reading.direct(direct,direct.length),new int[]{39,73,91}));
+        check(Reading.direct(direct,direct.length-1)==null);
+        direct[9]=127;
+        direct[15]=4;
+        check(java.util.Arrays.equals(Reading.direct(direct,direct.length),new int[]{39,-1,-1}));
+        direct[19]=(byte)255;
+        check(Reading.direct(direct,direct.length)==null);
         byte[] air=hex("071901132075aab9310004679a57dfbef69052b0041f8d89daf49e");
         int[] data=Reading.air(air);
         check(data[0]==90 && data[1]==100 && data[2]==100);

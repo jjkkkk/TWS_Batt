@@ -18,7 +18,15 @@ public class Monitor extends Service {
     private String scanAddress = "";
     private int budsRetries;
     private long lastAirStart = -60000;
+    private final DirectAir direct=new DirectAir(this);
     private boolean airConnected;
+    private final boolean[] precise=new boolean[3];
+
+    void directReading(String address,int[] levels) {
+        for (int i=0;i<3;i++) if (levels[i]>=0) precise[i]=true;
+        Store.record(this,1,address,levels,null);
+    }
+
     private String profileSummary="";
     private String lastBudsFrame="";
     private final Runnable retryBuds = () -> checkProfiles();
@@ -98,6 +106,8 @@ public class Monitor extends Service {
                 if (socket==null) note(0,"연결 해제 · 마지막 수신값 보관");
             }
             if (airOnline && !airConnected) beginAir(air,false);
+            if (airOnline) direct.connect(adapter,adapter.getRemoteDevice(air));
+            else if (airConnected) direct.close();
             airConnected=airOnline;
         } catch (SecurityException e) {
             Diagnostics.add(this,"프로필 조회 권한 없음"); stopSelf();
@@ -148,7 +158,7 @@ public class Monitor extends Service {
             stopBuds();
             if (!buds.isEmpty() && adapter!=null) readBuds(adapter.getRemoteDevice(buds));
             String air=Store.address(this,1);
-            if (!air.equals(scanAddress)) stopAir();
+            if (!air.equals(scanAddress)) { direct.close(); stopAir(); airConnected=false; }
             beginAir(air,true);
             Diagnostics.add(this,"측정 요청 · 오디오 프로필 "+profiles.size()+"개 준비됨");
         }
@@ -241,6 +251,7 @@ public class Monitor extends Service {
         if (scan != null) return;
         final String address = device.getAddress();
         scanAddress=address;
+        Arrays.fill(precise,false);
         final int run = ++airRun;
         final int[] counts = new int[3]; // Apple reports, Gen3 frames, weak Gen3 frames.
         final int[] strongest = {-127};
@@ -282,6 +293,14 @@ public class Monitor extends Service {
             Sample chosen = matched[0] ? exact : (nearby.size()==1 ? nearby.values().iterator().next() : null);
             Diagnostics.add(this,"BLE 종료 Apple="+counts[0]+" Gen3="+counts[1]+" weak="+counts[2]+
                 " maxRSSI="+(counts[1]==0 ? "—" : strongest[0])+" exact="+matched[0]+" nearby="+nearby.size());
+            if (precise[0] || precise[1] || precise[2]) {
+                if (chosen!=null && matched[0]) {
+                    for (int i=0;i<3;i++) if (precise[i]) chosen.levels[i]=-1;
+                    Store.record(this,1,address,chosen.levels,chosen.seen);
+                }
+                note(1,"에어팟 직접 수신 · AAP");
+                return;
+            }
             if (chosen != null && (chosen.levels[0]>=0 || chosen.levels[1]>=0 || chosen.levels[2]>=0))
                 Store.record(this,1,address,chosen.levels,chosen.seen);
             else if (chosen!=null) note(1,"에어팟 신호 수신 · 배터리 값 없음");
@@ -292,7 +311,7 @@ public class Monitor extends Service {
     @Override public void onDestroy() {
         closed=true;
         main.removeCallbacksAndMessages(null);
-        stopAir(); stopBuds();
+        direct.close(); stopAir(); stopBuds();
         unregisterReceiver(links);
         for (Map.Entry<Integer,BluetoothProfile> entry : profiles.entrySet())
             adapter.closeProfileProxy(entry.getKey(),entry.getValue());

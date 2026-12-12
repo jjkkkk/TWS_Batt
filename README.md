@@ -26,6 +26,10 @@
 
 ## 빌드
 
-Android SDK Platform 35, Build Tools 35.0.0, JDK 17 이상, zip이 필요합니다. ANDROID_JAR와 BUILD_TOOLS에 SDK 경로를 지정하고 SIGNING_KEY와 SIGNING_PASSWORD에 본인 키스토어의 경로 및 비밀번호를 설정한 뒤 ./build.sh를 실행합니다. 선택적으로 ECJ_JAR에 Eclipse Java 컴파일러 경로를 지정할 수 있습니다. 결과 파일은 dist/bud-log-0.3.1.apk입니다.
+Android SDK Platform 35, Build Tools 35.0.0, JDK 17 이상, zip이 필요합니다. ANDROID_JAR와 BUILD_TOOLS에 SDK 경로를 지정하고 SIGNING_KEY와 SIGNING_PASSWORD에 본인 키스토어의 경로 및 비밀번호를 설정한 뒤 ./build.sh를 실행합니다. 선택적으로 ECJ_JAR에 Eclipse Java 컴파일러 경로를 지정할 수 있습니다. 결과 파일은 dist/bud-log-0.4.0.apk입니다.
 
-0.3.1은 직접 블루투스 수신만 사용하며 타 앱 알림 접근 기능을 제거했습니다.
+0.4.0은 직접 블루투스 수신만 사용하며 타 앱 알림 접근 기능을 제거했습니다.
+
+## 에어팟 직접 수신
+
+Android 17 이상에서 오디오로 연결된 에어팟에 Apple Accessory Protocol 배터리 구독을 요청합니다. UniBattery의 연결 방식과 CAPod의 배터리 필드를 참고했습니다. 비공개 BluetoothSocket 생성자 호출에 LSPosed AndroidHiddenApiBypass 6.1 (Apache 2.0, res/raw/apache_license.txt)을 사용합니다. 빌드에는 curl과 unzip이 필요하며 BT_AAR에 로컬 라이브러리 경로를 지정할 수 있습니다. 직접 연결 상태는 진단 로그의 AAP 항목으로 확인합니다.

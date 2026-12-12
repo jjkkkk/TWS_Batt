@@ -31,7 +31,7 @@ final class Store {
             received = true;
         }
         if (received) {
-            edit.putString("note"+id, id == 0 ? "블루투스 상태 패킷 수신" : "근거리 BLE 신호 수신 · 10% 단위").apply();
+            edit.putString("note"+id, id == 0 ? "블루투스 상태 패킷 수신" : seen==null ? "에어팟 직접 수신 · AAP" : "근거리 BLE 신호 수신 · 10% 단위").apply();
             Widget.update(c);
         }
     }
