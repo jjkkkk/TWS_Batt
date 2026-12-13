@@ -26,7 +26,7 @@ final class Diagnostics {
         boolean connect=c.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)==PackageManager.PERMISSION_GRANTED;
         boolean scan=c.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN)==PackageManager.PERMISSION_GRANTED;
         BluetoothAdapter adapter=c.getSystemService(BluetoothManager.class).getAdapter();
-        StringBuilder out=new StringBuilder("버즈 로그 0.6.0 · Android ").append(Build.VERSION.SDK_INT)
+        StringBuilder out=new StringBuilder("버즈 로그 0.6.1 · Android ").append(Build.VERSION.SDK_INT)
             .append(" · ").append(Build.MODEL).append("\nCONNECT=").append(connect)
             .append(" SCAN=").append(scan).append(" Bluetooth=").append(connect && adapter!=null && adapter.isEnabled())
             .append(" 자동기록=").append(Store.prefs(c).getBoolean("enabled",false)).append('\n');

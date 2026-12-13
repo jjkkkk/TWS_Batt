@@ -21,42 +21,51 @@ public class Widget extends AppWidgetProvider {
 
     private static RemoteViews render(Context c,int width,int height) {
         boolean compact=width<210 || height<160;
-        int padding=compact ? 5 : 12;
+        int padding=width<150 ? 5 : compact ? 8 : 12;
+        int vertical=height<135 ? 5 : compact ? 8 : 12;
+        int gap=height<135 ? 2 : 4;
+        int separation=height<135 ? 4 : 9;
         float density=c.getResources().getDisplayMetrics().density;
         int inset=Math.round(density*padding);
-        int barHeight=Math.max(12,(height-padding*2-2*(compact ? 23 : 28))/4);
+        int available=height-2*vertical-2*(compact ? 16 : 19)-2*gap-separation;
+        int barHeight=Math.max(12,Math.min(compact ? 21 : 25,available/4));
         RemoteViews panel = layout(c, R.layout.widget);
-        panel.setViewPadding(R.id.panel,inset,inset,inset,inset);
+        int top=Math.round(vertical*density);
+        panel.setViewPadding(R.id.panel,inset,top,inset,top);
         panel.removeAllViews(R.id.sections);
         SharedPreferences p = Store.prefs(c);
         int[] slots = {R.id.caseBar,R.id.rightBar,R.id.leftBar};
         for (int device=0; device<2; device++) {
             RemoteViews row = layout(c, R.layout.device);
-            row.setTextViewTextSize(R.id.name,TypedValue.COMPLEX_UNIT_DIP,compact ? 10 : 13);
+            row.setViewLayoutHeight(R.id.caseBar,barHeight,TypedValue.COMPLEX_UNIT_DIP);
+            row.setViewLayoutHeight(R.id.pair,barHeight,TypedValue.COMPLEX_UNIT_DIP);
+            row.setViewLayoutMargin(R.id.pair,RemoteViews.MARGIN_TOP,gap,TypedValue.COMPLEX_UNIT_DIP);
+            if (device==1) row.setViewLayoutMargin(R.id.name,RemoteViews.MARGIN_TOP,separation,TypedValue.COMPLEX_UNIT_DIP);
+            row.setTextViewTextSize(R.id.name,TypedValue.COMPLEX_UNIT_DIP,compact ? 10 : 12);
             row.setTextViewText(R.id.name, Store.displayName(c,device));
             for (int i=0; i<3; i++) {
                 RemoteViews bar = layout(c,R.layout.bar);
                 String k = Store.key(device,i);
                 int level = p.getInt(k,-1);
                 String age = Reading.age(System.currentTimeMillis()-p.getLong(k+"time",0));
-                int horizontal=Math.round(density*(compact ? 5 : 12));
+                int horizontal=Math.round(density*(width<150 ? 4 : compact ? 7 : 10));
                 bar.setViewVisibility(R.id.caseIcon,i==0 ? View.VISIBLE : View.GONE);
                 bar.setViewVisibility(R.id.side,i==0 ? View.GONE : View.VISIBLE);
                 bar.setTextViewText(R.id.side,Store.PARTS[i]);
-                bar.setTextViewTextSize(R.id.side,TypedValue.COMPLEX_UNIT_DIP,compact ? 10 : 14);
+                bar.setTextViewTextSize(R.id.side,TypedValue.COMPLEX_UNIT_DIP,compact ? 9 : 11);
                 bar.setViewPadding(R.id.side,horizontal,0,0,0);
-                bar.setViewPadding(R.id.value,0,0,horizontal,0);
-                bar.setViewLayoutMargin(R.id.caseIcon,RemoteViews.MARGIN_LEFT,compact ? 5 : 12,TypedValue.COMPLEX_UNIT_DIP);
+                bar.setViewPadding(R.id.value,Math.round(2*density),0,horizontal,0);
+                bar.setViewLayoutMargin(R.id.caseIcon,RemoteViews.MARGIN_LEFT,width<150 ? 4 : compact ? 7 : 10,TypedValue.COMPLEX_UNIT_DIP);
                 SpannableStringBuilder label=new SpannableStringBuilder();
                 label.append(level<0 ? "—" : level+"%");
                 if (level>=0 && !age.isEmpty()) {
                     int from=label.length();
                     label.append(compact ? " " : "  ").append(age);
-                    label.setSpan(new RelativeSizeSpan(0.8f),from,label.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                    label.setSpan(new ForegroundColorSpan(0xcaffffff),from,label.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    label.setSpan(new RelativeSizeSpan(0.73f),from,label.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    label.setSpan(new ForegroundColorSpan(0xbfffffff),from,label.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 }
                 bar.setTextViewText(R.id.value,new SpannedString(label));
-                bar.setImageViewBitmap(R.id.fill, meter(i==0 ? width-2*padding : (width-2*padding-3)/2,barHeight,level));
+                bar.setImageViewBitmap(R.id.fill, meter(i==0 ? width-2*padding : (width-2*padding-4)/2,barHeight,level));
                 row.addView(slots[i],bar);
             }
             panel.addView(R.id.sections,row);
@@ -91,7 +100,7 @@ public class Widget extends AppWidgetProvider {
 
     private static void draw(Context c,AppWidgetManager manager,int id,Bundle options) {
         int width=options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,240);
-        int height=options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,168);
+        int height=options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,168);
         manager.updateAppWidget(id,render(c,width,height));
     }
 
