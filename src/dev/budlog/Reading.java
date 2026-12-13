@@ -7,6 +7,10 @@ import java.io.IOException;
 final class Reading {
     static final long HOUR = 3600000L;
 
+    static String caseAge(long now,long lastCase,boolean enabled) {
+        return enabled && lastCase>0 ? age(now-lastCase) : "";
+    }
+
     static String age(long elapsed) {
         if (elapsed>=24*HOUR) return elapsed/(24*HOUR)+"d";
         return elapsed <= HOUR ? "" : (elapsed / HOUR) + "h";

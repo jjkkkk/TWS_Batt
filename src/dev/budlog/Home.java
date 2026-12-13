@@ -86,7 +86,7 @@ public class Home extends Activity implements SharedPreferences.OnSharedPreferen
             choose("표시 기기",labels,i->set("pin",i==0?-1:list.get(i-1)));
         });
         button("표시 순서 변경",v->order(new ArrayList<>(list),""));
-        toggle("기기 이름","names");toggle("경과 시간","time");
+        toggle("기기 이름","names");toggle("케이스 경과 시간","time");
         String[] modes={"시스템","다크","라이트"};
         button("테마   ·   "+modes[option("theme",1)],v->choose("테마",modes,i->set("theme",i)));
         slider("배경 불투명도","alpha",0,100,95);
@@ -94,7 +94,7 @@ public class Home extends Activity implements SharedPreferences.OnSharedPreferen
         slider("게이지 두께 · 0으로 숨기기","bar",0,6,3);
         slider("글자 크기","text",75,130,100);
         slider("아이콘 크기","icon",70,130,100);
-        label("좁은 위젯의 시간은 가장 오래된 부품 기준입니다. 1시간 이하는 숨기고 하루 이상 지난 값은 흐리게 표시합니다.",13);
+        label("케이스 기록이 없거나 1시간 이내이면 시간을 숨깁니다. 하루 이상 지난 잔량은 게이지를 흐리게 표시합니다.",13);
         button("홈 화면에 위젯 추가",v -> {
             AppWidgetManager m=AppWidgetManager.getInstance(this);
             if (!m.isRequestPinAppWidgetSupported() || !m.requestPinAppWidget(new ComponentName(this,Widget.class),null,null))

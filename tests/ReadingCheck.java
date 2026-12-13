@@ -55,6 +55,12 @@ public class ReadingCheck {
         check(Reading.age(24*Reading.HOUR-1).equals("23h"));
         check(Reading.age(24*Reading.HOUR).equals("1d") && Reading.age(49*Reading.HOUR).equals("2d"));
         check(Reading.age(600000).isEmpty() && Reading.age(3600000).isEmpty() && Reading.age(3600001).equals("1h") && Reading.age(7200000).equals("2h"));
+        long now=100*Reading.HOUR;
+        check(Reading.caseAge(now,0,true).isEmpty());
+        check(Reading.caseAge(now,now-Reading.HOUR,true).isEmpty());
+        check(Reading.caseAge(now,now-17*Reading.HOUR,true).equals("17h"));
+        check(Reading.caseAge(now,now-24*Reading.HOUR,true).equals("1d"));
+        check(Reading.caseAge(now,now-24*Reading.HOUR,false).isEmpty());
         System.out.println("Protocol, color and time checks passed.");
     }
 }

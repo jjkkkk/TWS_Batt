@@ -77,7 +77,7 @@ public class Widget extends AppWidgetProvider {
             boolean light=theme==2||theme==0&&(c.getResources().getConfiguration().uiMode&48)==16;
             ink=light?0xff102540:0xfff5faff;muted=light?0xff526481:0xffaabdd4;
             text=get("text",100)/100f;icon=get("icon",100)/100f;bar=get("bar",3);
-            p.setColor(light?0xfff6faff:0xff10263f);p.setAlpha(get("alpha",95)*255/100);
+            p.setColor(light?0xfff6faff:0xff242630);p.setAlpha(get("alpha",95)*255/100);
             float r=Math.min(get("radius",18),Math.min(w,h)*.27f);
             g.drawRoundRect(0,0,w,h,r,r,p);
             List<Integer> devices=Store.registered(c);
@@ -90,47 +90,66 @@ public class Widget extends AppWidgetProvider {
             boolean slim=w<116;
             int count=Math.min(devices.size(),Math.max(1,(int)(h/(slim?96:74))));
             if(count==0){label("＋",w/2,h/2,22,w,ink,Paint.Align.CENTER);return;}
-            float row=h/count, pad=Math.min(14,w*.085f);
+            float row=h/count, pad=Math.min(14,w*.066f);
             for(int i=0;i<count;i++){
                 int n=devices.get(i);
                 float top=row*i;
                 if(i>0){p.setColor(muted);p.setAlpha(90);g.drawRect(pad,top,w-pad,top+1,p);}
                 boolean tiny=row<78&&slim;
                 boolean vertical=slim||row>w*.85f;
-                float head=Math.min(36,row*.24f),y=top+head*.55f;
-                CaseIcon.draw(c,n,CaseIcon.selected(c,n),g,pad+8,y,Math.min(11*icon,head*.48f),ink);
-                long oldest=Long.MAX_VALUE;
-                for(int j=0;j<3;j++){long t=Store.prefs(c).getLong(Store.key(n,j)+"time",0);if(t>0)oldest=Math.min(oldest,t);}
-                String age=slim&&get("time",1)>0?Reading.age(System.currentTimeMillis()-oldest):"";
-                float space=w-pad*2-22-(age.isEmpty()?0:20);
-                if(get("names",1)>0&&space>20){
-                    String name=Store.displayName(c,n);
-                    p.setTextSize(Math.min(13*text,head*.58f));
-                    if(p.measureText(name)>space)name=name.substring(0,p.breakText(name,true,Math.max(1,space-p.measureText("…")),null))+"…";
-                    label(name,pad+22,y,p.getTextSize(),space,ink,Paint.Align.LEFT);
-                }
-                label(age,w-pad,y,10,20,muted,Paint.Align.RIGHT);
                 int parts=Store.kind(c,n)==2?1:3;
-                float height=(row-head)*.94f/(vertical?parts:1),width=(w-2*pad)/(vertical?1:parts);
+                long now=System.currentTimeMillis();
+                long lastCase=Store.prefs(c).getLong(Store.key(n,0)+"time",0);
+                String age=Reading.caseAge(now,lastCase,parts==3&&get("time",1)>0);
+                float inset=Math.min(12,row*.066f);
+                float head=Math.min(40,row*(vertical?.24f:.33f));
+                float y=top+inset+head/2;
+                float radius=Math.min(Math.min(14*icon,head*.49f),(w-2*pad)*.22f);
+                float ageWidth=age.isEmpty()?0:Math.min(32,(w-2*pad)*.48f);
+                float start=pad+radius*2+5;
+                float space=w-pad-start-ageWidth;
+                boolean nameVisible=get("names",1)>0&&space>20;
+                CaseIcon.draw(c,n,CaseIcon.selected(c,n),g,
+                    !nameVisible&&age.isEmpty()?w/2:pad+radius,y,radius,ink);
+                if(nameVisible){
+                    String name=Store.displayName(c,n);
+                    p.setTextSize(Math.min(14*text,head*.64f));
+                    if(p.measureText(name)>space)name=name.substring(0,p.breakText(name,true,Math.max(0,space-p.measureText("…")),null))+"…";
+                    label(name,start,y,p.getTextSize(),space,ink,Paint.Align.LEFT);
+                }
+                if(!age.isEmpty())label(age,w-pad,y,Math.min(11*text,head*.66f),ageWidth-2,muted,Paint.Align.RIGHT);
+                int cols=vertical?1:parts;
+                float gap=Math.min(10,w*.046f);
+                float len=(w-2*pad-gap*(cols-1))/cols;
+                float height=(row-head-2*inset)/(vertical?parts:1);
                 for(int j=0;j<parts;j++){
                     int part=new int[]{0,2,1}[j];
                     String k=Store.key(n,part);
                     long t=Store.prefs(c).getLong(k+"time",0);
                     int v=Store.prefs(c).getInt(k,-1);
-                    float x=pad+(vertical?0:j*width),base=top+head+(vertical?j*height:0),len=width-(vertical||parts==1?0:4);
+                    float x=pad+(vertical?0:j*(len+gap)),base=top+inset+head+(vertical?j*height:0);
                     boolean gauge=bar>0&&!tiny&&height>17;
-                    float mid=base+height*(gauge?.46f:.48f);
-                    float font=Math.min(21*text,Math.min(height*(slim?.60f:.42f),len*.32f));
-                    if(parts==3)label(part==0?"C":Store.PARTS[part],x+len*.13f,mid,font*.78f,len*.23f,muted,Paint.Align.CENTER);
+                    boolean stacked=cols==3&&height>=31;
+                    float thick=gauge?Math.min(bar,height*.13f):0;
+                    float font=Math.min(22*text,Math.min(height*(stacked?.43f:.61f),len*(stacked?.43f:.32f)));
+                    float caption=Math.min(12*text,font*.75f);
+                    float above=stacked?caption+1:0;
+                    float below=gauge?thick+Math.min(5,height*.09f):0;
+                    float mid=base+(height+above-below)/2;
+                    if(parts==3)label(part==0?"C":Store.PARTS[part],x+len*(stacked?.5f:.1f),
+                        stacked?mid-(font+caption)/2-1:mid,caption,len*.24f,muted,Paint.Align.CENTER);
                     int color=v<0?muted:v<=20?0xfffa555f:v<=50?0xffffbc24:0xff43c977;
-                    boolean old=t>0&&System.currentTimeMillis()-t>=86400000;
-                    label(v<0?"—":v+"%",x+len,mid,font,len*(parts==1?1:.72f),old?muted:gauge?ink:color,Paint.Align.RIGHT);
+                    boolean old=t>0&&now-t>=86400000;
+                    boolean center=stacked||parts==1;
+                    p.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+                    label(v<0?"—":v+"%",x+len*(center?.5f:1),mid,font,len*(center?1:.76f),
+                        gauge?ink:color,center?Paint.Align.CENTER:Paint.Align.RIGHT);
+                    p.setTypeface(null);
                     if(gauge){
-                        float line=base+height*.74f, thick=Math.min(bar,height*.17f);
+                        float line=mid+font/2+below-thick;
                         p.setColor(muted);p.setAlpha(65);g.drawRoundRect(x,line,x+len,line+thick,3,3,p);
-                        if(v>0){p.setColor(color);if(old)p.setAlpha(160);g.drawRoundRect(x,line,x+len*v/100,line+thick,3,3,p);}
+                        if(v>0){p.setColor(color);if(old)p.setAlpha(165);g.drawRoundRect(x,line,x+len*v/100,line+thick,3,3,p);}
                     }
-                    if(!slim&&get("time",1)>0)label(t==0?"":Reading.age(System.currentTimeMillis()-t),x+len,base+height*.12f,Math.min(10,height*.22f),len*.5f,muted,Paint.Align.RIGHT);
                 }
             }
         }
