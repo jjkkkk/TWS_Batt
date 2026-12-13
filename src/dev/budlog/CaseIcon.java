@@ -9,9 +9,16 @@ import java.io.*;
 final class CaseIcon {
     static final String[] names={"자동","버즈4 · 플랫형","버즈3 · 투명 덮개형","버즈2 / 라이브 · 스퀘어형",
         "버즈 / 플러스 · 캡슐형","에어팟 1 / 2 · 세로형","에어팟 3 · 가로형","에어팟 4 · 컴팩트형",
-        "에어팟 프로 · 와이드형","기본 케이스"};
-    static final int PHOTO=10;
-    static int selected(Context c,int n){return Store.prefs(c).getInt("caseStyle"+n,0);}
+        "에어팟 프로 · 와이드형","기본 케이스","내 사진","버즈4 오픈형","에어팟 3세대"};
+    static final int PHOTO=10, BUDS4=11, AIR3=12, LEGACY=13;
+    static String title(int style){
+        return style>=LEGACY?Store.ICONS[style-LEGACY]:names[style];
+    }
+    static int selected(Context c,int n){
+        android.content.SharedPreferences prefs=Store.prefs(c);
+        int old=prefs.getInt("icon"+n,-1);
+        return prefs.getInt("caseStyle"+n,old>0&&old<Store.ICONS.length?LEGACY+old:0);
+    }
     static int resolve(Context c,int n,int style){
         if(style!=0)return style;
         String s=Store.prefs(c).getString("cachedName"+n,"").toLowerCase(java.util.Locale.ROOT).replace(" ","");
@@ -19,13 +26,13 @@ final class CaseIcon {
             if(s.contains("3"))return 2;
             if(s.contains("2")||s.contains("live")||s.contains("라이브")||s.contains("fe"))return 3;
             if(s.contains("+")||s.contains("plus"))return 4;
-            return 1;
+            return BUDS4;
         }
         if(Store.kind(c,n)==1){
             if(s.contains("pro")||s.contains("프로"))return 8;
             if(s.contains("4"))return 7;
             if(s.contains("1")||s.contains("2"))return 5;
-            return 6;
+            return AIR3;
         }
         return 9;
     }
@@ -52,6 +59,20 @@ final class CaseIcon {
     static void draw(Context c,int n,int style,Canvas g,float x,float y,float r,int color){
         int type=resolve(c,n,style);
         Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+        if(type>=BUDS4){
+            int old=type-LEGACY;
+            if(old>=4){
+                p.setColor(color);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(r*1.6f);
+                g.drawText(Store.ICONS[old],x,y-(p.ascent()+p.descent())/2,p);
+                return;
+            }
+            int resource=type==BUDS4?R.drawable.buds4_open:type==AIR3?R.drawable.airpods3_open:Store.DRAWABLES[old];
+            android.graphics.drawable.Drawable drawable=c.getDrawable(resource).mutate();
+            drawable.setTint(color);
+            drawable.setBounds(Math.round(x-r),Math.round(y-r),Math.round(x+r),Math.round(y+r));
+            drawable.draw(g);
+            return;
+        }
         if(type==PHOTO){
             Bitmap b=decode(Store.prefs(c).getString("casePhoto"+n,""));
             if(b!=null){

@@ -186,15 +186,14 @@ public class Home extends Activity implements SharedPreferences.OnSharedPreferen
         String target=Store.address(this,n);
         LinearLayout list=new LinearLayout(this);list.setOrientation(1);
         ScrollView scroll=new ScrollView(this);scroll.addView(list);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("케이스 아이콘").setView(scroll)
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("아이콘").setView(scroll)
             .setNegativeButton("닫기",null).create();
         boolean saved=prefs().contains("casePhoto"+n);
-        for(int j=0;j<=CaseIcon.PHOTO;j++){
-            final int style=j;
-            if(j==CaseIcon.PHOTO&&!saved)break;
-            String title=j==0?"자동 · "+CaseIcon.names[CaseIcon.resolve(this,n,0)].split(" · ")[0]:
-                j==CaseIcon.PHOTO?"내 사진":CaseIcon.names[j];
-            TextView row=labelWithCase(n,j,title+(CaseIcon.selected(this,n)==j?"   ✓":""));
+        int[] options={0,CaseIcon.BUDS4,CaseIcon.AIR3,CaseIcon.PHOTO,1,2,3,4,5,6,7,8,9,14,15,16,17,18,19,20};
+        for(int style:options){
+            if(style==CaseIcon.PHOTO&&!saved)continue;
+            String title=style==0?"자동 · "+CaseIcon.title(CaseIcon.resolve(this,n,0)):CaseIcon.title(style);
+            TextView row=labelWithCase(n,style,title+(CaseIcon.selected(this,n)==style?"   ✓":""));
             row.setPadding(dp(18),0,dp(10),0);
             row.setOnClickListener(v->{saveCase(n,style,null);dialog.dismiss();});
             list.addView(row,-1,dp(54));
@@ -206,7 +205,7 @@ public class Home extends Activity implements SharedPreferences.OnSharedPreferen
             try{startActivityForResult(intent,3);dialog.dismiss();}
             catch(ActivityNotFoundException e){Toast.makeText(this,"사진 선택기를 열 수 없어요.",1).show();}
         });
-        list.addView(pick);
+        list.addView(pick,saved?4:3);
         if(saved){
             Button remove=new Button(this);remove.setText("저장한 사진 삭제");
             remove.setOnClickListener(v->{
@@ -233,7 +232,7 @@ public class Home extends Activity implements SharedPreferences.OnSharedPreferen
                     if(isFinishing()||isDestroyed())return;
                     ImageView image=new ImageView(this);image.setImageBitmap(CaseIcon.decode(data));
                     image.setAdjustViewBounds(true);image.setMaxHeight(dp(180));
-                    new AlertDialog.Builder(this).setTitle("케이스 사진 미리보기").setView(image)
+                    new AlertDialog.Builder(this).setTitle("아이콘 미리보기").setView(image)
                         .setMessage("사진 전체를 축소해 저장합니다. 피사체가 크게 나온 사진이 잘 보여요.")
                         .setNegativeButton("취소",null).setPositiveButton("적용",(box,i)->{
                             if(address.equals(Store.address(this,n)))saveCase(n,CaseIcon.PHOTO,data);
@@ -302,12 +301,11 @@ public class Home extends Activity implements SharedPreferences.OnSharedPreferen
     }
     String stamp(long t){return t==0?"—":android.text.format.DateFormat.format("MM/dd HH:mm",t).toString();}
     void edit(int n){
-        choose(Store.displayName(this,n),new String[]{"표시 이름","기기 아이콘","케이스 아이콘 및 사진","기기 및 기록 삭제"},i->{
+        choose(Store.displayName(this,n),new String[]{"표시 이름","아이콘 및 사진","기기 및 기록 삭제"},i->{
             if(i==0){
                 EditText field=new EditText(this);field.setSingleLine(true);field.setHint("비우면 블루투스 이름 사용");field.setText(prefs().getString("title"+n,""));
                 new AlertDialog.Builder(this).setTitle("표시 이름").setView(field).setPositiveButton("저장",(d,j)->rename(n,field.getText().toString().trim())).show();
-            }else if(i==1)choose("아이콘",Store.ICONS,j->{prefs().edit().putInt("icon"+n,j).apply();Widget.update(this);});
-            else if(i==2)casePicker(n);
+            }else if(i==1)casePicker(n);
             else new AlertDialog.Builder(this).setTitle("기기와 기록을 삭제할까요?").setNegativeButton("취소",null)
                 .setPositiveButton("삭제",(d,j)->{
                     Store.select(this,n,"");

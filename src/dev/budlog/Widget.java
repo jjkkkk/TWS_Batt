@@ -3,7 +3,7 @@ import android.app.*;
 import android.appwidget.*;
 import android.content.*;
 import android.graphics.*;
-import android.graphics.drawable.Drawable;
+
 import android.os.Bundle;
 import android.util.SizeF;
 import android.widget.RemoteViews;
@@ -70,11 +70,6 @@ public class Widget extends AppWidgetProvider {
             if(p.measureText(s)>width)p.setTextSize(size*width/p.measureText(s));
             g.drawText(s,x,y-(p.ascent()+p.descent())/2,p);
         }
-        void pic(int n,float x,float y,float r,int color){
-            if(n>=4){label(Store.ICONS[n],x,y,r*1.65f,r*2,color,Paint.Align.CENTER);return;}
-            Drawable a=c.getDrawable(Store.DRAWABLES[n]).mutate();a.setTint(color);
-            a.setBounds(Math.round(x-r),Math.round(y-r),Math.round(x+r),Math.round(y+r));a.draw(g);
-        }
         Panel(Context context,int widget,Canvas canvas,float w,float h,String key,int val){
             override=key;value=val;
             c=context;id=widget;g=canvas;
@@ -102,19 +97,17 @@ public class Widget extends AppWidgetProvider {
                 if(i>0){p.setColor(muted);p.setAlpha(90);g.drawRect(pad,top,w-pad,top+1,p);}
                 boolean tiny=row<78&&slim;
                 boolean vertical=slim||row>w*.85f;
-                float head=Math.min(36,row*.24f),y=top+head*.63f;
-                int accent=new int[]{0xff48aafa,0xffb392ff,0xff25b99d,0xffff9257,0xffe970a7,0xff70ba44}[n];
-                if(Store.kind(c,n)==2&&CaseIcon.selected(c,n)!=0)CaseIcon.draw(c,n,CaseIcon.selected(c,n),g,pad+7,y,Math.min(9*icon,head*.43f),accent);
-                else pic(Store.prefs(c).getInt("icon"+n,Store.kind(c,n)==1?2:1),pad+7,y,Math.min(9*icon,head*.43f),accent);
+                float head=Math.min(36,row*.24f),y=top+head*.55f;
+                CaseIcon.draw(c,n,CaseIcon.selected(c,n),g,pad+8,y,Math.min(11*icon,head*.48f),ink);
                 long oldest=Long.MAX_VALUE;
                 for(int j=0;j<3;j++){long t=Store.prefs(c).getLong(Store.key(n,j)+"time",0);if(t>0)oldest=Math.min(oldest,t);}
                 String age=slim&&get("time",1)>0?Reading.age(System.currentTimeMillis()-oldest):"";
-                float space=w-pad*2-17-(age.isEmpty()?0:20);
+                float space=w-pad*2-22-(age.isEmpty()?0:20);
                 if(get("names",1)>0&&space>20){
                     String name=Store.displayName(c,n);
                     p.setTextSize(Math.min(13*text,head*.58f));
                     if(p.measureText(name)>space)name=name.substring(0,p.breakText(name,true,Math.max(1,space-p.measureText("…")),null))+"…";
-                    label(name,pad+17,y,p.getTextSize(),space,ink,Paint.Align.LEFT);
+                    label(name,pad+22,y,p.getTextSize(),space,ink,Paint.Align.LEFT);
                 }
                 label(age,w-pad,y,10,20,muted,Paint.Align.RIGHT);
                 int parts=Store.kind(c,n)==2?1:3;
@@ -128,8 +121,7 @@ public class Widget extends AppWidgetProvider {
                     boolean gauge=bar>0&&!tiny&&height>17;
                     float mid=base+height*(gauge?.46f:.48f);
                     float font=Math.min(21*text,Math.min(height*(slim?.60f:.42f),len*.32f));
-                    if(part==0&&parts==3)CaseIcon.draw(c,n,CaseIcon.selected(c,n),g,x+len*.13f,mid,Math.min(len*.14f,font*.62f*icon),ink);
-                    else if(part!=0) label(Store.PARTS[part],x+len*.13f,mid,font*.78f,len*.23f,muted,Paint.Align.CENTER);
+                    if(parts==3)label(part==0?"C":Store.PARTS[part],x+len*.13f,mid,font*.78f,len*.23f,muted,Paint.Align.CENTER);
                     int color=v<0?muted:v<=20?0xfffa555f:v<=50?0xffffbc24:0xff43c977;
                     boolean old=t>0&&System.currentTimeMillis()-t>=86400000;
                     label(v<0?"—":v+"%",x+len,mid,font,len*(parts==1?1:.72f),old?muted:gauge?ink:color,Paint.Align.RIGHT);
