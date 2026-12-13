@@ -12,9 +12,9 @@ final class Reading {
     }
 
     static int color(int level) {
-        if (level <= 20) return 0xffab3b40;
-        if (level <= 50) return 0xff997000;
-        return 0xff25834a;
+        if (level <= 20) return 0xffec3947;
+        if (level <= 50) return 0xffe5a311;
+        return 0xff28b95e;
     }
 
     static int[] direct(byte[] frame,int size) {
