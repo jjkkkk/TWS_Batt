@@ -38,6 +38,7 @@ public class Home extends Activity implements SharedPreferences.OnSharedPreferen
     }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        if(state!=null){photoSlot=state.getInt("slot",-1);photoAddress=state.getString("target","");}
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(0xffeff3f6);
         page=new LinearLayout(this); page.setOrientation(LinearLayout.VERTICAL);
@@ -170,8 +171,85 @@ public class Home extends Activity implements SharedPreferences.OnSharedPreferen
             });
         });
     }
+    private int photoSlot=-1;
+    private String photoAddress="";
+    @Override protected void onSaveInstanceState(Bundle out){
+        super.onSaveInstanceState(out);
+        out.putInt("slot",photoSlot);out.putString("target",photoAddress);
+    }
+    private void saveCase(int n,int style,String data){
+        SharedPreferences.Editor e=prefs().edit().putInt("caseStyle"+n,style);
+        if(data!=null)e.putString("casePhoto"+n,data);
+        e.apply();Widget.update(this);render();
+    }
+    private void casePicker(int n){
+        String target=Store.address(this,n);
+        LinearLayout list=new LinearLayout(this);list.setOrientation(1);
+        ScrollView scroll=new ScrollView(this);scroll.addView(list);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("케이스 아이콘").setView(scroll)
+            .setNegativeButton("닫기",null).create();
+        boolean saved=prefs().contains("casePhoto"+n);
+        for(int j=0;j<=CaseIcon.PHOTO;j++){
+            final int style=j;
+            if(j==CaseIcon.PHOTO&&!saved)break;
+            String title=j==0?"자동 · "+CaseIcon.names[CaseIcon.resolve(this,n,0)].split(" · ")[0]:
+                j==CaseIcon.PHOTO?"내 사진":CaseIcon.names[j];
+            TextView row=labelWithCase(n,j,title+(CaseIcon.selected(this,n)==j?"   ✓":""));
+            row.setPadding(dp(18),0,dp(10),0);
+            row.setOnClickListener(v->{saveCase(n,style,null);dialog.dismiss();});
+            list.addView(row,-1,dp(54));
+        }
+        Button pick=new Button(this);pick.setText(saved?"다른 사진 선택":"＋ 사진에서 선택");
+        pick.setOnClickListener(v->{
+            photoSlot=n;photoAddress=target;
+            Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");
+            try{startActivityForResult(intent,3);dialog.dismiss();}
+            catch(ActivityNotFoundException e){Toast.makeText(this,"사진 선택기를 열 수 없어요.",1).show();}
+        });
+        list.addView(pick);
+        if(saved){
+            Button remove=new Button(this);remove.setText("저장한 사진 삭제");
+            remove.setOnClickListener(v->{
+                prefs().edit().remove("casePhoto"+n).apply();
+                int style=CaseIcon.selected(this,n);
+                saveCase(n,style==CaseIcon.PHOTO?0:style,null);dialog.dismiss();
+            });list.addView(remove);
+        }
+        dialog.show();
+    }
+    private TextView labelWithCase(int n,int style,String text){
+        TextView row=new TextView(this);row.setText(text);row.setTextSize(16);
+        row.setTextColor(0xff203957);row.setGravity(Gravity.CENTER_VERTICAL);
+        android.graphics.drawable.BitmapDrawable d=new android.graphics.drawable.BitmapDrawable(getResources(),CaseIcon.preview(this,n,style));
+        d.setBounds(0,0,dp(32),dp(32));row.setCompoundDrawables(d,null,null,null);row.setCompoundDrawablePadding(dp(12));
+        return row;
+    }
+    private void importCase(android.net.Uri uri,int n,String address){
+        if(n<0||address.isEmpty())return;
+        new Thread(()->{
+            try{
+                String data=CaseIcon.thumbnail(this,uri);
+                runOnUiThread(()->{
+                    if(isFinishing()||isDestroyed())return;
+                    ImageView image=new ImageView(this);image.setImageBitmap(CaseIcon.decode(data));
+                    image.setAdjustViewBounds(true);image.setMaxHeight(dp(180));
+                    new AlertDialog.Builder(this).setTitle("케이스 사진 미리보기").setView(image)
+                        .setMessage("사진 전체를 축소해 저장합니다. 피사체가 크게 나온 사진이 잘 보여요.")
+                        .setNegativeButton("취소",null).setPositiveButton("적용",(box,i)->{
+                            if(address.equals(Store.address(this,n)))saveCase(n,CaseIcon.PHOTO,data);
+                        }).show();
+                });
+            }catch(java.io.IOException|RuntimeException e){
+                runOnUiThread(()->Toast.makeText(this,"사진을 읽을 수 없어요. 다른 사진을 선택하세요.",1).show());
+            }
+        },"case-thumbnail").start();
+    }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
+        if(request==3){
+            if(result==RESULT_OK&&data!=null&&data.getData()!=null)importCase(data.getData(),photoSlot,photoAddress);
+            return;
+        }
         if (request!=2 || result!=RESULT_OK || data==null || data.getData()==null) return;
         try (java.io.OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")) {
             if (out==null) throw new java.io.IOException();
@@ -224,11 +302,12 @@ public class Home extends Activity implements SharedPreferences.OnSharedPreferen
     }
     String stamp(long t){return t==0?"—":android.text.format.DateFormat.format("MM/dd HH:mm",t).toString();}
     void edit(int n){
-        choose(Store.displayName(this,n),new String[]{"표시 이름","기기 아이콘","기기 및 기록 삭제"},i->{
+        choose(Store.displayName(this,n),new String[]{"표시 이름","기기 아이콘","케이스 아이콘 및 사진","기기 및 기록 삭제"},i->{
             if(i==0){
                 EditText field=new EditText(this);field.setSingleLine(true);field.setHint("비우면 블루투스 이름 사용");field.setText(prefs().getString("title"+n,""));
                 new AlertDialog.Builder(this).setTitle("표시 이름").setView(field).setPositiveButton("저장",(d,j)->rename(n,field.getText().toString().trim())).show();
             }else if(i==1)choose("아이콘",Store.ICONS,j->{prefs().edit().putInt("icon"+n,j).apply();Widget.update(this);});
+            else if(i==2)casePicker(n);
             else new AlertDialog.Builder(this).setTitle("기기와 기록을 삭제할까요?").setNegativeButton("취소",null)
                 .setPositiveButton("삭제",(d,j)->{
                     Store.select(this,n,"");
@@ -253,7 +332,9 @@ public class Home extends Activity implements SharedPreferences.OnSharedPreferen
             android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
             bg.setColor(Color.WHITE);bg.setCornerRadius(dp(20));page.setBackground(bg);
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(12);parent.addView(page,lp);
-            label(Store.displayName(this,n),20).setTypeface(null,1);
+            TextView title=labelWithCase(n,CaseIcon.selected(this,n),Store.displayName(this,n));
+            title.setTextSize(20);title.setTypeface(null,1);title.setOnClickListener(v->casePicker(n));
+            page.addView(title,-1,dp(52));
             boolean total=Store.kind(this,n)==2;
             if(tab==2){
                 label(total?"전체":"케이스 · 보라     L · 파랑     R · 초록",13);

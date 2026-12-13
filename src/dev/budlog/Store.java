@@ -57,7 +57,7 @@ final class Store {
             e.remove("sent"+key(id,j));
             c.getSystemService(android.app.NotificationManager.class).cancel(100+id*4+j);
         }
-        e.remove("icon"+id).remove("note"+id).remove("title"+id).remove("cachedName"+id).apply();
+        e.remove("caseStyle"+id).remove("casePhoto"+id).remove("icon"+id).remove("note"+id).remove("title"+id).remove("cachedName"+id).apply();
         Widget.update(c);
     }
 

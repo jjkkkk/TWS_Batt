@@ -104,7 +104,8 @@ public class Widget extends AppWidgetProvider {
                 boolean vertical=slim||row>w*.85f;
                 float head=Math.min(36,row*.24f),y=top+head*.63f;
                 int accent=new int[]{0xff48aafa,0xffb392ff,0xff25b99d,0xffff9257,0xffe970a7,0xff70ba44}[n];
-                pic(Store.prefs(c).getInt("icon"+n,Store.kind(c,n)==1?2:1),pad+7,y,Math.min(9*icon,head*.43f),accent);
+                if(Store.kind(c,n)==2&&CaseIcon.selected(c,n)!=0)CaseIcon.draw(c,n,CaseIcon.selected(c,n),g,pad+7,y,Math.min(9*icon,head*.43f),accent);
+                else pic(Store.prefs(c).getInt("icon"+n,Store.kind(c,n)==1?2:1),pad+7,y,Math.min(9*icon,head*.43f),accent);
                 long oldest=Long.MAX_VALUE;
                 for(int j=0;j<3;j++){long t=Store.prefs(c).getLong(Store.key(n,j)+"time",0);if(t>0)oldest=Math.min(oldest,t);}
                 String age=slim&&get("time",1)>0?Reading.age(System.currentTimeMillis()-oldest):"";
@@ -127,7 +128,7 @@ public class Widget extends AppWidgetProvider {
                     boolean gauge=bar>0&&!tiny&&height>17;
                     float mid=base+height*(gauge?.46f:.48f);
                     float font=Math.min(21*text,Math.min(height*(slim?.60f:.42f),len*.32f));
-                    if(part==0&&parts==3)pic(0,x+len*.13f,mid,Math.min(len*.14f,font*.52f*icon),muted);
+                    if(part==0&&parts==3)CaseIcon.draw(c,n,CaseIcon.selected(c,n),g,x+len*.13f,mid,Math.min(len*.14f,font*.62f*icon),ink);
                     else if(part!=0) label(Store.PARTS[part],x+len*.13f,mid,font*.78f,len*.23f,muted,Paint.Align.CENTER);
                     int color=v<0?muted:v<=20?0xfffa555f:v<=50?0xffffbc24:0xff43c977;
                     boolean old=t>0&&System.currentTimeMillis()-t>=86400000;
