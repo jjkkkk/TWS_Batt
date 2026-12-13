@@ -45,10 +45,18 @@ final class Store {
         return prefs(c).getString(key,NAMES[id]);
     }
 
+    static int kind(Context c,int id){return prefs(c).getInt("kind"+id,Math.min(2,id));}
     static void select(Context c, int id, String address) {
         if (address(c,id).equals(address)) return;
         SharedPreferences.Editor e = prefs(c).edit().putString("device" + id, address);
         for (int part = 0; part < 3; part++) e.remove(key(id,part)).remove(key(id,part)+"time");
+        Monitor.online.remove(id);e.remove("bucket"+id);
+        c.getSharedPreferences("graphs",0).edit().remove("p"+id).apply();
+        for(String key:new String[]{"kind","up","down","stale","low","box"})e.remove(key+id);
+        for(int j=0;j<4;j++){
+            e.remove("sent"+key(id,j));
+            c.getSystemService(android.app.NotificationManager.class).cancel(100+id*4+j);
+        }
         e.remove("icon"+id).remove("note"+id).remove("title"+id).remove("cachedName"+id).apply();
         Widget.update(c);
     }
@@ -59,16 +67,25 @@ final class Store {
         if (!address(c,id).equals(address)) return;
         SharedPreferences.Editor edit = prefs(c).edit();
         long now = System.currentTimeMillis();
-        boolean received = false;
+        boolean received = false,changed=false;
         for (int i=0; i<3; i++) {
             if (levels[i] < 0 || levels[i] > 100) continue;
             String k = key(id,i);
-            edit.putInt(k, levels[i]).putLong(k+"time", seen == null ? now : seen[i]);
+            long stamp=seen==null?now:seen[i], prior=prefs(c).getLong(k+"time",0);
+            boolean diff=prefs(c).getInt(k,-1)!=levels[i];
+            if(stamp<prior||!diff&&stamp-prior<60000){levels[i]=-1;continue;}
+            changed|=diff||stamp-prior>=Reading.HOUR;
+            edit.putInt(k, levels[i]).putLong(k+"time",stamp);
             received = true;
         }
         if (received) {
-            edit.putString("note"+id, id>=2 ? "블루투스 전체 잔량" : id == 0 ? "블루투스 상태 패킷 수신" : seen==null ? "에어팟 직접 수신 · AAP" : "근거리 BLE 신호 수신 · 10% 단위").apply();
-            Widget.update(c);
+            edit.putString("note"+id, kind(c,id)==2 ? "블루투스 전체 잔량" : kind(c,id)==0 ? "블루투스 상태 패킷 수신" : seen==null ? "에어팟 직접 수신 · AAP" : "근거리 BLE 신호 수신 · 10% 단위").apply();
+            if(changed||now/900000!=prefs(c).getLong("bucket"+id,-1)){
+                History.save(c,id,levels,now);
+                prefs(c).edit().putLong("bucket"+id,now/900000).apply();
+            }
+            History.alerts(c,id);
+            if(changed)Widget.update(c);
         }
     }
 }

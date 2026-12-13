@@ -98,7 +98,9 @@ final class Reading {
         // A disconnected side may use zero as a placeholder.
         if ((placement&15)==0 && right==0) right=-1;
         if ((placement>>4)==0 && left==0) left=-1;
-        return new BudsStatus(new int[]{valid(frame[7+offset]),right,left},placement,frame[0]);
+        int box=valid(frame[7+offset]);
+        if(box==0 && (placement&15)!=3 && (placement>>4)!=3) box=-1;
+        return new BudsStatus(new int[]{box,right,left},placement,frame[0]);
     }
 
     private static int valid(byte value) { return (value & 255) <= 100 ? value & 255 : -1; }

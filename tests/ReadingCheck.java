@@ -41,7 +41,7 @@ public class ReadingCheck {
         check(Reading.air(air)==null && Reading.air(new byte[4])==null);
         byte[] buds=hex("fd411061040d4659010111000000ff220100670167010700049a00020410000000001102000000000000000000000000000000000101000000ff01010000000c00013825dd");
         data=decode(buds);
-        check(data[0]==0 && data[1]==89 && data[2]==70);
+        check(data[0]==-1 && data[1]==89 && data[2]==70);
         // Right in ear, left offline with zero placeholder. Case not reported.
         data=decode(hex("fd0a1060010041000001ff21a3dd"));
         check(data[0]==-1 && data[1]==65 && data[2]==-1);

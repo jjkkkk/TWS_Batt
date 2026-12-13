@@ -3,18 +3,19 @@ package dev.budlog;
 import android.bluetooth.*;
 import android.os.*;
 import java.io.*;
-import java.util.Arrays;
+
 import org.lsposed.hiddenapibypass.HiddenApiBypass;
 
 /** One AAP session per connected, user-selected AirPods pair. */
 final class DirectAir {
     private final Monitor owner;
+    private final Monitor.Session session;
     private final Handler main = new Handler(Looper.getMainLooper());
     private BluetoothSocket current;
     private String selected="";
     private boolean received;
 
-    DirectAir(Monitor owner) { this.owner=owner; }
+    DirectAir(Monitor owner,Monitor.Session session) { this.owner=owner;this.session=session; }
 
     void close() {
         BluetoothSocket old=current;
@@ -44,7 +45,7 @@ final class DirectAir {
         main.postDelayed(() -> {
             if (current==channel && !received) {
                 Diagnostics.add(owner,"AAP 잔량 응답 시간 초과");
-                close();
+                close();session.retry();
             }
         },15000);
         new Thread(() -> listen(channel,address),"air-battery").start();
@@ -69,16 +70,16 @@ final class DirectAir {
                 int[] levels=Reading.direct(frame,size);
                 if (levels==null) continue;
                 main.post(() -> {
-                    if (current!=channel || !Store.address(owner,1).equals(address)) return;
+                    if (current!=channel || !Store.address(owner,session.id).equals(address)) return;
                     received=true;
-                    Diagnostics.add(owner,"AAP Case/R/L="+Arrays.toString(levels));
-                    owner.directReading(address,levels);
+
+                    session.directReading(address,levels);
                 });
             }
         } catch (IOException | RuntimeException error) {
             String reason="AAP "+stage+" 종료 "+error.getClass().getSimpleName();
             main.post(() -> {
-                if (current==channel) { Diagnostics.add(owner,reason); close(); }
+                if (current==channel) { Diagnostics.add(owner,reason); close();session.retry(); }
             });
         }
     }
