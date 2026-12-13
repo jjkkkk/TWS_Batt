@@ -26,11 +26,11 @@ final class Diagnostics {
         boolean connect=c.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)==PackageManager.PERMISSION_GRANTED;
         boolean scan=c.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN)==PackageManager.PERMISSION_GRANTED;
         BluetoothAdapter adapter=c.getSystemService(BluetoothManager.class).getAdapter();
-        StringBuilder out=new StringBuilder("배터리 히스토리 0.7.0 · Android ").append(Build.VERSION.SDK_INT)
+        StringBuilder out=new StringBuilder("배터리 히스토리 0.8.0 · Android ").append(Build.VERSION.SDK_INT)
             .append(" · ").append(Build.MODEL).append("\nCONNECT=").append(connect)
             .append(" SCAN=").append(scan).append(" Bluetooth=").append(connect && adapter!=null && adapter.isEnabled())
             .append(" 자동기록=").append(Store.prefs(c).getBoolean("enabled",false)).append('\n');
-        for (int d=0;d<2;d++) {
+        for (int d=0;d<Store.NAMES.length;d++) {
             out.append(Store.NAMES[d]).append(" 지정=").append(!Store.address(c,d).isEmpty());
             for (int i=0;i<3;i++) {
                 String k=Store.key(d,i);

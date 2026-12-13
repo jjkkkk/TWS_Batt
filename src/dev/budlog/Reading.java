@@ -8,6 +8,7 @@ final class Reading {
     static final long HOUR = 3600000L;
 
     static String age(long elapsed) {
+        if (elapsed>=24*HOUR) return elapsed/(24*HOUR)+"d";
         return elapsed <= HOUR ? "" : (elapsed / HOUR) + "h";
     }
 

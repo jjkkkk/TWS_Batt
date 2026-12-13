@@ -15,7 +15,7 @@ import java.util.*;
 public class Home extends Activity implements SharedPreferences.OnSharedPreferenceChangeListener {
     private LinearLayout page, preview;
     private TextView status;
-    private final Button[] deviceButtons = new Button[2];
+    private final Button[] deviceButtons = new Button[Store.NAMES.length];
     private Button measure,stop;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable repaint = () -> render();
@@ -53,12 +53,60 @@ public class Home extends Activity implements SharedPreferences.OnSharedPreferen
         label("배터리 히스토리",26);
         preview=new LinearLayout(this); page.addView(preview);
         label("연결 기기",15);
-        for (int i=0;i<2;i++) {
+        for (int i=0;i<deviceButtons.length;i++) {
             final int id=i;
             deviceButtons[i]=button("",v -> select(id));
+            deviceButtons[i].setOnLongClickListener(v -> {
+                new AlertDialog.Builder(this).setTitle("기기와 기록을 삭제할까요?")
+                    .setMessage(Store.displayName(this,id)).setNegativeButton("취소",null)
+                    .setPositiveButton("삭제",(box,which) -> Store.select(this,id,"")).show();
+                return true;
+            });
         }
+        button("＋ 이어폰 추가 · 전체 잔량",v -> {
+            for (int i=2;i<deviceButtons.length;i++) {
+                if (Store.address(this,i).isEmpty()) { select(i); return; }
+            }
+            Toast.makeText(this,"최대 6대까지 등록할 수 있어요.",0).show();
+        });
+        int widgetId=getIntent().getIntExtra("widget",0);
+        button(widgetId==0 ? "위젯 기본 표시 기기" : "이 위젯의 표시 기기",v -> {
+            List<Integer> ids=Store.registered(this);
+            List<String> choices=new ArrayList<>();
+            choices.add("높이에 맞춰 자동 표시");
+            for (int id:ids) choices.add(Store.displayName(this,id)+" 한 대만");
+            new AlertDialog.Builder(this).setTitle("표시 기기").setItems(choices.toArray(new String[0]),(dialog,index) -> {
+                int selected=index==0 ? -1 : ids.get(index-1);
+                SharedPreferences.Editor editor=Store.prefs(this).edit().putInt("pin"+widgetId,selected);
+                editor.apply();
+                Widget.update(this);
+            }).show();
+        });
+        Switch namesToggle=new Switch(this);
+        namesToggle.setText("위젯에 이어폰 이름 표시");
+        namesToggle.setPadding(dp(10),dp(12),dp(10),dp(12));
+        namesToggle.setChecked(Store.prefs(this).getBoolean("names",true));
+        namesToggle.setOnCheckedChangeListener((view,checked) -> {
+            Store.prefs(this).edit().putBoolean("names",checked).apply();
+            Widget.update(this);
+        });
+        page.addView(namesToggle);
+        button("이어폰 아이콘",v -> {
+            List<Integer> ids=Store.registered(this);
+            String[] labels=new String[ids.size()];
+            for (int i=0;i<labels.length;i++) labels[i]=Store.displayName(this,ids.get(i));
+            if (ids.isEmpty()) { Toast.makeText(this,"먼저 이어폰을 지정하세요.",0).show(); return; }
+            new AlertDialog.Builder(this).setTitle("기기 선택").setItems(labels,(dialog,index) -> {
+                int id=ids.get(index);
+                new AlertDialog.Builder(this).setTitle(labels[index]).setItems(Store.ICONS,(box,icon) -> {
+                    Store.prefs(this).edit().putInt("icon"+id,icon).apply();
+                    Widget.update(this);
+                }).show();
+            }).show();
+        });
         button("표시 이름 설정",v -> {
-            String[] names={Store.displayName(this,0),Store.displayName(this,1)};
+            String[] names=new String[deviceButtons.length];
+            for (int i=0;i<names.length;i++) names[i]=Store.displayName(this,i);
             new AlertDialog.Builder(this).setTitle("이름을 바꿀 기기").setItems(names,(dialog,id) -> {
                 if (Store.address(this,id).isEmpty()) { select(id); return; }
                 EditText input=new EditText(this);
@@ -106,7 +154,10 @@ public class Home extends Activity implements SharedPreferences.OnSharedPreferen
         if (!allowed()) { requestAccess(); return; }
         if (adapter()==null || !adapter().isEnabled()) { Toast.makeText(this,"블루투스를 켜 주세요.",0).show(); return; }
         ArrayList<BluetoothDevice> devices=new ArrayList<>(adapter().getBondedDevices());
-        devices.removeIf(d -> d.getAddress().equals(Store.address(this,1-id)));
+        devices.removeIf(d -> {
+            int existing=Store.find(this,d.getAddress());
+            return existing>=0 && existing!=id;
+        });
         if (devices.isEmpty()) { Toast.makeText(this,"휴대전화 설정에서 이어폰을 먼저 페어링하세요.",1).show(); return; }
         String[] names=new String[devices.size()];
         for (int i=0;i<names.length;i++) {
@@ -126,7 +177,7 @@ public class Home extends Activity implements SharedPreferences.OnSharedPreferen
     private void start() {
         if (!allowed()) { requestAccess(); return; }
         if (adapter()==null || !adapter().isEnabled()) { Toast.makeText(this,"블루투스를 켜 주세요.",0).show(); return; }
-        if (Store.address(this,0).isEmpty() && Store.address(this,1).isEmpty()) {
+        if (Store.registered(this).isEmpty()) {
             Toast.makeText(this,"먼저 이어폰을 지정하세요.",0).show(); return;
         }
         startForegroundService(new Intent(this,Monitor.class).setAction(Monitor.REFRESH));
@@ -134,10 +185,12 @@ public class Home extends Activity implements SharedPreferences.OnSharedPreferen
     }
     private void render() {
         preview.removeAllViews();
-        preview.addView(Widget.render(this).apply(this,preview),new LinearLayout.LayoutParams(-1,dp(212)));
+        preview.addView(Widget.render(this).apply(this,preview),new LinearLayout.LayoutParams(-1,dp(Widget.previewHeight(this))));
         StringBuilder notes=new StringBuilder();
-        for (int i=0;i<2;i++) {
+        for (int i=0;i<deviceButtons.length;i++) {
             String address=Store.address(this,i);
+            deviceButtons[i].setVisibility(i>=2 && address.isEmpty() ? View.GONE : View.VISIBLE);
+            if (i>=2 && address.isEmpty()) continue;
             String name="지정하기";
             if (!address.isEmpty() && allowed() && adapter()!=null) {
                 String alias=adapter().getRemoteDevice(address).getAlias();

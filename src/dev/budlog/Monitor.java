@@ -48,15 +48,17 @@ public class Monitor extends Service {
             BluetoothDevice d = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
             if (d == null) return;
             String address = d.getAddress();
-            int id = address.equals(Store.address(c,0)) ? 0 : address.equals(Store.address(c,1)) ? 1 : -1;
+            int id = Store.find(c,address);
             if (id < 0) return;
             String action = intent.getAction();
             if ("android.bluetooth.device.action.BATTERY_LEVEL_CHANGED".equals(action)) {
                 int percent=intent.getIntExtra("android.bluetooth.device.extra.BATTERY_LEVEL",-1);
+                if (id>=2) Store.record(c,id,address,new int[]{percent,-1,-1},null);
                 if (percent>=0 && percent<=100)
                     Diagnostics.add(c,Store.NAMES[id]+" Android 전체 잔량="+percent+"% (좌우 구분 없음)");
                 return;
             }
+            if (id>=2) { schedule(); return; }
             boolean aclUp = BluetoothDevice.ACTION_ACL_CONNECTED.equals(action);
             boolean aclDown = BluetoothDevice.ACTION_ACL_DISCONNECTED.equals(action);
             int state = intent.getIntExtra(BluetoothProfile.EXTRA_STATE,-1);
@@ -91,8 +93,18 @@ public class Monitor extends Service {
         String buds=Store.address(this,0), air=Store.address(this,1);
         boolean budsOnline=false, airOnline=false;
         try {
+            Set<String> sampled=new HashSet<>();
             for (BluetoothProfile profile : profiles.values()) {
                 for (BluetoothDevice d : profile.getConnectedDevices()) {
+                    int extra=Store.find(this,d.getAddress());
+                    if (extra>=2 && sampled.add(d.getAddress())) {
+                        try {
+                            int level=(Integer)BluetoothDevice.class.getMethod("getBatteryLevel").invoke(d);
+                            Store.record(this,extra,d.getAddress(),new int[]{level,-1,-1},null);
+                        } catch (ReflectiveOperationException | RuntimeException ignored) {
+                            note(extra,"블루투스 잔량 알림 대기");
+                        }
+                    }
                     if (buds.equals(d.getAddress())) budsOnline=true;
                     if (air.equals(d.getAddress())) airOnline=true;
                 }
