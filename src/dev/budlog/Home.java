@@ -50,7 +50,7 @@ public class Home extends Activity implements SharedPreferences.OnSharedPreferen
             scroll.setPadding(bars.left,bars.top,bars.right,bars.bottom); return insets;
         });
         scroll.addView(page); setContentView(scroll);
-        label("버즈 로그",26);
+        label("이어배터리",26);
         preview=new LinearLayout(this); page.addView(preview);
         label("연결 기기",15);
         for (int i=0;i<2;i++) {
@@ -80,7 +80,7 @@ public class Home extends Activity implements SharedPreferences.OnSharedPreferen
         button("홈 화면에 위젯 추가",v -> {
             AppWidgetManager m=AppWidgetManager.getInstance(this);
             if (!m.isRequestPinAppWidgetSupported() || !m.requestPinAppWidget(new ComponentName(this,Widget.class),null,null))
-                Toast.makeText(this,"홈 화면을 길게 누른 뒤 위젯에서 버즈 로그를 선택하세요.",Toast.LENGTH_LONG).show();
+                Toast.makeText(this,"홈 화면을 길게 누른 뒤 위젯에서 이어배터리를 선택하세요.",Toast.LENGTH_LONG).show();
         });
         status=label("",14);
         button("진단 로그 저장",v -> {

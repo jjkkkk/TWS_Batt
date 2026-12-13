@@ -21,14 +21,14 @@ public class Widget extends AppWidgetProvider {
 
     private static RemoteViews render(Context c,int width,int height) {
         boolean compact=width<210 || height<160;
-        int padding=width<150 ? 5 : compact ? 8 : 12;
-        int vertical=height<135 ? 5 : compact ? 8 : 12;
+        int padding=width<150 ? 5 : compact ? 10 : 13;
+        int vertical=height<135 ? 6 : compact ? 10 : 13;
         int gap=height<135 ? 2 : 4;
-        int separation=height<135 ? 4 : 9;
+        int separation=height<135 ? 4 : 10;
         float density=c.getResources().getDisplayMetrics().density;
         int inset=Math.round(density*padding);
         int available=height-2*vertical-2*(compact ? 16 : 19)-2*gap-separation;
-        int barHeight=Math.max(12,Math.min(compact ? 21 : 25,available/4));
+        int barHeight=Math.max(12,Math.min(compact ? 27 : 31,available/4));
         RemoteViews panel = layout(c, R.layout.widget);
         int top=Math.round(vertical*density);
         panel.setViewPadding(R.id.panel,inset,top,inset,top);
@@ -48,24 +48,27 @@ public class Widget extends AppWidgetProvider {
                 String k = Store.key(device,i);
                 int level = p.getInt(k,-1);
                 String age = Reading.age(System.currentTimeMillis()-p.getLong(k+"time",0));
-                int horizontal=Math.round(density*(width<150 ? 4 : compact ? 7 : 10));
+                int horizontal=Math.round(density);
                 bar.setViewVisibility(R.id.caseIcon,i==0 ? View.VISIBLE : View.GONE);
                 bar.setViewVisibility(R.id.side,i==0 ? View.GONE : View.VISIBLE);
                 bar.setTextViewText(R.id.side,Store.PARTS[i]);
                 bar.setTextViewTextSize(R.id.side,TypedValue.COMPLEX_UNIT_DIP,compact ? 9 : 11);
                 bar.setViewPadding(R.id.side,horizontal,0,0,0);
                 bar.setViewPadding(R.id.value,Math.round(2*density),0,horizontal,0);
-                bar.setViewLayoutMargin(R.id.caseIcon,RemoteViews.MARGIN_LEFT,width<150 ? 4 : compact ? 7 : 10,TypedValue.COMPLEX_UNIT_DIP);
+                bar.setViewLayoutMargin(R.id.caseIcon,RemoteViews.MARGIN_LEFT,0,TypedValue.COMPLEX_UNIT_DIP);
                 SpannableStringBuilder label=new SpannableStringBuilder();
                 label.append(level<0 ? "—" : level+"%");
                 if (level>=0 && !age.isEmpty()) {
                     int from=label.length();
-                    label.append(compact ? " " : "  ").append(age);
+                    label.append(width<150 ? " " : "   ").append(age);
                     label.setSpan(new RelativeSizeSpan(0.73f),from,label.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                    label.setSpan(new ForegroundColorSpan(0xbfffffff),from,label.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    label.setSpan(new ForegroundColorSpan(0xff94abc2),from,label.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 }
                 bar.setTextViewText(R.id.value,new SpannedString(label));
-                bar.setImageViewBitmap(R.id.fill, meter(i==0 ? width-2*padding : (width-2*padding-4)/2,barHeight,level));
+                int thickness=barHeight<17 ? 2 : compact ? 4 : 5;
+                bar.setViewLayoutHeight(R.id.fill,thickness,TypedValue.COMPLEX_UNIT_DIP);
+                int trackWidth=i==0 ? width-2*padding : (width-2*padding-8)/2;
+                bar.setImageViewBitmap(R.id.fill,meter(trackWidth,thickness,level));
                 row.addView(slots[i],bar);
             }
             panel.addView(R.id.sections,row);
@@ -76,18 +79,18 @@ public class Widget extends AppWidgetProvider {
     }
 
     private static Bitmap meter(int width,int height,int value) {
-        int pixels=Math.max(44,Math.min(800,Math.round(60f*width/height)));
-        Bitmap bitmap=Bitmap.createBitmap(pixels,60,Bitmap.Config.ARGB_8888);
+        int pixels=Math.max(44,Math.min(800,Math.round(10f*width/height)));
+        Bitmap bitmap=Bitmap.createBitmap(pixels,10,Bitmap.Config.ARGB_8888);
         Canvas canvas=new Canvas(bitmap);
         Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
-        paint.setColor(0xff485b73);
-        canvas.drawRoundRect(0,0,pixels,60,30,30,paint);
+        paint.setColor(0xff374c63);
+        canvas.drawRoundRect(0,0,pixels,10,5,5,paint);
         if (value>0) {
             float end=pixels*value/100f;
             int start=value<=20 ? 0xffff7565 : value<=50 ? 0xffffd348 : 0xff79ca46;
             paint.setShader(new LinearGradient(0,0,end,0,start,Reading.color(value),Shader.TileMode.CLAMP));
-            canvas.clipRect(0,0,end,60);
-            canvas.drawRoundRect(0,0,pixels,60,30,30,paint);
+            canvas.clipRect(0,0,end,10);
+            canvas.drawRoundRect(0,0,Math.max(10,end),10,5,5,paint);
         }
         return bitmap;
     }
@@ -99,6 +102,14 @@ public class Widget extends AppWidgetProvider {
     }
 
     private static void draw(Context c,AppWidgetManager manager,int id,Bundle options) {
+        java.util.ArrayList<android.util.SizeF> sizes=options.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES);
+        if (sizes!=null && !sizes.isEmpty() && sizes.size()<=16) {
+            java.util.Map<android.util.SizeF,RemoteViews> variants=new java.util.HashMap<>();
+            for (android.util.SizeF size:sizes)
+                variants.put(size,render(c,(int)size.getWidth(),(int)size.getHeight()));
+            manager.updateAppWidget(id,new RemoteViews(variants));
+            return;
+        }
         int width=options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,240);
         int height=options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,168);
         manager.updateAppWidget(id,render(c,width,height));

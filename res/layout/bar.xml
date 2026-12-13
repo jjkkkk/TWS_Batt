@@ -1,17 +1,18 @@
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="match_parent">
-    <ImageView android:id="@+id/fill" android:layout_width="match_parent"
-        android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no"/>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
-        android:gravity="center_vertical" android:layoutDirection="ltr" android:orientation="horizontal">
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:gravity="center_vertical" android:layoutDirection="ltr">
         <ImageView android:id="@+id/caseIcon" android:src="@drawable/charging_case"
             android:layout_width="15dp" android:layout_height="match_parent" android:contentDescription="케이스"/>
         <TextView android:id="@+id/side" android:layout_width="wrap_content" android:layout_height="match_parent"
-            android:gravity="center" android:includeFontPadding="false" android:textColor="#FFFFFF" android:textStyle="bold"/>
+            android:gravity="center" android:includeFontPadding="false" android:textColor="#B7CADF" android:textStyle="bold"/>
         <TextView android:id="@+id/value" android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="match_parent" android:gravity="end|center_vertical" android:maxLines="1"
             android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp"
-            android:autoSizeMaxTextSize="14sp" android:autoSizeStepGranularity="1sp" android:fontFamily="sans-serif-medium"
-            android:shadowColor="#44000000" android:shadowDy="1" android:shadowRadius="2" android:textColor="#FFFFFF"/>
+            android:autoSizeMaxTextSize="14sp" android:autoSizeStepGranularity="1sp"
+            android:fontFamily="sans-serif-medium" android:textColor="#FFFFFF"/>
     </LinearLayout>
-</FrameLayout>
+    <ImageView android:id="@+id/fill" android:layout_width="match_parent"
+        android:layout_height="4dp" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+</LinearLayout>

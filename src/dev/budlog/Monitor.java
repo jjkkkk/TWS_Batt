@@ -132,7 +132,7 @@ public class Monitor extends Service {
         notifications.createNotificationChannel(new NotificationChannel("monitor","이어폰 연결 감지",NotificationManager.IMPORTANCE_LOW));
         PendingIntent open = PendingIntent.getActivity(this,0,new Intent(this,Home.class),PendingIntent.FLAG_IMMUTABLE);
         startForeground(1,new Notification.Builder(this,"monitor").setSmallIcon(R.drawable.icon)
-            .setContentTitle("버즈 로그").setContentText("이어폰 연결 시 배터리 기록").setContentIntent(open).setOngoing(true).build());
+            .setContentTitle("이어배터리").setContentText("이어폰 연결 시 배터리 기록").setContentIntent(open).setOngoing(true).build());
         adapter = getSystemService(BluetoothManager.class).getAdapter();
         IntentFilter filter = new IntentFilter(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED);
         filter.addAction(BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED);
